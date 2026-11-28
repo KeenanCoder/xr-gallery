@@ -610,9 +610,14 @@ button.vr {
      the 150 px to the footer's right stays empty. That is accepted for now. */
   #hint {
     bottom: 76px;
+    max-width: calc(100vw - 32px);
     font-size: 12px;
+    line-height: 1.4;
     letter-spacing: 0.5px;
-    white-space: nowrap;
+    text-align: center;
+    /* Wrap rather than clip: a narrow window with a mouse pointer still gets the long
+       desktop wording, and nowrap cut it off at both edges. */
+    white-space: normal;
   }
 
   #mood-line {

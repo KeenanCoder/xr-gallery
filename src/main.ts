@@ -102,7 +102,9 @@ const camera = new THREE.PerspectiveCamera(
   0.1,
   1000,
 )
-camera.position.set(0, 1.75, 6.6)
+// Stand just inside the opening, not in front of it: from outside, the room reads as a box
+// with cut-away wall edges instead of a space you are standing in.
+camera.position.set(0, 1.75, 5.2)
 
 const controls = new OrbitControls(camera, renderer.domElement)
 controls.enableDamping = true
@@ -113,31 +115,32 @@ controls.maxDistance = 30
 
 const { W, H, D } = GALLERY
 
-// Enhanced lighting setup for premium gallery feel
-const hemi = new THREE.HemisphereLight(0xffeedd, 0x223344, 0.8)
+// Gallery lighting: dim enough that the wall reads as near-black and the pictures carry the
+// light. Lit evenly at full strength the room turns milky grey and the art stops glowing.
+const hemi = new THREE.HemisphereLight(0xffeedd, 0x223344, 0.45)
 scene.add(hemi)
 const ambient = new THREE.AmbientLight(0xffffff, 0.25)
 scene.add(ambient)
 
 // Main gallery spotlight - warm gallery lighting
-const sun = new THREE.DirectionalLight(0xfff5e6, 1.5)
+const sun = new THREE.DirectionalLight(0xfff5e6, 1.05)
 sun.position.set(8, 12, 6)
 scene.add(sun)
 
 // Warm fill light from opposite side
-const fill = new THREE.DirectionalLight(0xffeecc, 0.6)
+const fill = new THREE.DirectionalLight(0xffeecc, 0.38)
 fill.position.set(-6, 10, -5)
 fill.castShadow = false
 scene.add(fill)
 
 // Accent lights for artwork highlighting
-const accent1 = new THREE.SpotLight(0xfff0e0, 0.8, 25, Math.PI / 6, 0.3, 1)
+const accent1 = new THREE.SpotLight(0xfff0e0, 0.45, 25, Math.PI / 6, 0.3, 1)
 accent1.position.set(-6, 6, -2)
 accent1.target.position.set(-4.8, 1.85, -6)
 scene.add(accent1)
 scene.add(accent1.target)
 
-const accent2 = new THREE.SpotLight(0xfff0e0, 0.8, 25, Math.PI / 6, 0.3, 1)
+const accent2 = new THREE.SpotLight(0xfff0e0, 0.45, 25, Math.PI / 6, 0.3, 1)
 accent2.position.set(6, 6, -2)
 accent2.target.position.set(4.8, 1.85, -6)
 scene.add(accent2)
@@ -148,12 +151,16 @@ const rim = new THREE.DirectionalLight(0xffccaa, 0.3)
 rim.position.set(0, 5, 10)
 scene.add(rim)
 
-// Premium floor material - polished dark stone
+// Premium floor material - polished dark stone. A floor seen at a glancing angle reflects the
+// environment map hard (Fresnel), so a moderately glossy floor still renders as a pale sheet
+// that competes with the works. Rough and barely reflective keeps it dark stone.
 const floorMat = new THREE.MeshStandardMaterial({
   color: 0x1a1a20,
-  roughness: 0.3,
-  metalness: 0.1,
-  envMapIntensity: 0.5,
+  roughness: 0.8,
+  metalness: 0.05,
+  // Near zero on purpose: at this glancing angle Fresnel sends the environment map straight
+  // into the eye, and even 0.1 of it renders the floor as a pale sheet.
+  envMapIntensity: 0.03,
 })
 const floor = new THREE.Mesh(
   new THREE.PlaneGeometry(W, D),
@@ -167,9 +174,9 @@ scene.add(floor)
 // Premium wall material - textured gallery walls
 const wallMat = new THREE.MeshStandardMaterial({
   color: 0x141418,
-  roughness: 0.85,
+  roughness: 0.9,
   metalness: 0.05,
-  envMapIntensity: 0.3,
+  envMapIntensity: 0.18,
 })
 function addWall(w: number, h: number, x: number, y: number, z: number, ry = 0) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), wallMat)
@@ -181,6 +188,15 @@ function addWall(w: number, h: number, x: number, y: number, z: number, ry = 0) 
 addWall(W, H, 0, H / 2, -D / 2)
 addWall(D, H, -W / 2, H / 2, 0, Math.PI / 2)
 addWall(D, H, W / 2, H / 2, 0, -Math.PI / 2)
+
+// Ceiling. Without it the top of the walls read as open, cut edges and a visitor looking up
+// from the entrance sees the void above the room instead of a gallery.
+const ceilingMat = new THREE.MeshStandardMaterial({ color: 0x0b0b10, roughness: 0.95, metalness: 0 })
+const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(W, D), ceilingMat)
+ceiling.rotation.x = Math.PI / 2
+ceiling.position.y = H
+ceiling.name = 'ceiling'
+scene.add(ceiling)
 
 // Baseboard trim
 const baseboardMat = new THREE.MeshStandardMaterial({
@@ -261,6 +277,7 @@ function pushAccent(themeAccent: string) {
 const themeTargets: ThemeTargets = {
   wallMat,
   floorMat,
+  ceilingMat,
   hangerMat,
   hemi,
   ambient,
@@ -290,7 +307,7 @@ function startReveal() {
   }
   glide.active = true
   glide.from.copy(camera.position)
-  glide.to.set(0, 1.75, 6.6)
+  glide.to.set(0, 1.75, 5.2)
 }
 
 function stepReveal(now: number) {
@@ -467,7 +484,7 @@ const cameraGoal = new THREE.Vector3()
 const lookGoal = new THREE.Vector3()
 const focus = { active: false, pos: new THREE.Vector3(), look: new THREE.Vector3() }
 const tour = { active: false, index: 0, waiting: false, timer: 0 }
-const homePos = new THREE.Vector3(0, 1.75, 6.6)
+const homePos = new THREE.Vector3(0, 1.75, 5.2)
 const homeLook = new THREE.Vector3(0, 1.9, 0)
 let homeCaptured = false
 let autoRotateSetting = false
@@ -600,8 +617,18 @@ if (localStorage.getItem(VISITED_KEY)) {
 
 document.title = `${EXHIBITION} — EchoBloom Exhibition Hall`
 
-function createVRButton(): HTMLButtonElement | null {
-  if (!('xr' in navigator)) return null
+async function createVRButton(): Promise<HTMLButtonElement | null> {
+  const xr = navigator.xr
+  if (!xr) return null
+  // Every current desktop Chrome exposes navigator.xr, but only a device with a headset or an
+  // XR emulator can start an immersive session. Offering "ENTER VR" anywhere else is a control
+  // that fails the moment it is clicked, so ask the browser first and add nothing if the answer
+  // is no.
+  try {
+    if (!(await xr.isSessionSupported('immersive-vr'))) return null
+  } catch {
+    return null
+  }
   const button = document.createElement('button')
   button.className = 'vr ui'
   button.textContent = 'ENTER VR'
@@ -612,7 +639,7 @@ function createVRButton(): HTMLButtonElement | null {
       return
     }
     try {
-      session = await navigator.xr!.requestSession('immersive-vr', {
+      session = await xr.requestSession('immersive-vr', {
         optionalFeatures: ['local-floor'],
       })
       await renderer.xr.setSession(session)
@@ -630,8 +657,11 @@ function createVRButton(): HTMLButtonElement | null {
   return button
 }
 
-const vrButton = createVRButton()
-if (vrButton) document.body.appendChild(vrButton)
+let vrButton: HTMLButtonElement | null = null
+void createVRButton().then((button) => {
+  vrButton = button
+  if (button) document.body.appendChild(button)
+})
 
 // Left and Right step through the main controls in screen order, wrapping at the ends.
 window.addEventListener('keydown', (e) => {
@@ -954,6 +984,7 @@ function takePhoto() {
 }
 
 tools = createTools({
+  title: `${EXHIBITION} — ${WORK_COUNT} works`,
   onPhoto: takePhoto,
   onTour: startTour,
   onStopTour: endTour,
@@ -981,6 +1012,20 @@ const startAt = readHash()
 // A linked work is shown once the opening reveal has settled; see stepReveal.
 pendingWork = startAt.workId ?? null
 void buildRoom(startAt.room)
+
+// #room-3 and #work-18 also work as live links after the page has loaded, so a pasted link,
+// the browser's back button and a same-page link all move the hall. setHash writes with
+// replaceState, which does not fire this event, so there is no loop.
+window.addEventListener('hashchange', () => {
+  const target = readHash()
+  if (target.workId) {
+    const item = itemById.get(target.workId)
+    if (item) showWork(item, true)
+    return
+  }
+  if (tour.active) endTour()
+  void goToRoom(target.room)
+})
 
 ;(window as unknown as Record<string, unknown>).__es = {
   glowOpacities: () => [...artworkGroups.values()].map((g) => (g.userData.glowMat as THREE.MeshBasicMaterial).opacity),

@@ -147,6 +147,8 @@ export const THEMES: GalleryTheme[] = [
 export interface ThemeTargets {
   wallMat: THREE.MeshStandardMaterial
   floorMat: THREE.MeshStandardMaterial
+  /** Drops the ceiling to a darker shade of the walls, the way a real ceiling reads. */
+  ceilingMat?: THREE.MeshStandardMaterial
   hangerMat: THREE.MeshStandardMaterial
   hemi: THREE.HemisphereLight
   ambient: THREE.AmbientLight
@@ -161,7 +163,10 @@ export function applyTheme(scene: THREE.Scene, t: GalleryTheme, targets: ThemeTa
   scene.background = new THREE.Color(t.background)
   scene.fog = new THREE.Fog(t.fog, 14, 42)
   targets.wallMat.color.set(t.wall)
-  targets.floorMat.color.set(t.floor)
+  // The floor faces the room's main light, so it renders brighter than the palette swatch.
+  // Scaling it back keeps it reading as dark stone instead of a pale sheet under the art.
+  targets.floorMat.color.set(t.floor).multiplyScalar(0.72)
+  targets.ceilingMat?.color.set(t.wall).multiplyScalar(0.45)
   targets.hangerMat.color.set(t.frame)
   targets.hemi.color.set(t.sky)
   targets.hemi.groundColor.set(t.ground)

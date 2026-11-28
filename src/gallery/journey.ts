@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { GALLERY, type GalleryItem } from './artwork.ts'
+import { getSoftSprite } from './sprite.ts'
 
 const WARM = 0xffe6c4
 
@@ -78,10 +79,12 @@ function createDust(count: number) {
 
   const material = new THREE.PointsMaterial({
     color: WARM,
-    size: 0.035,
+    map: getSoftSprite(),
+    size: 0.075,
     sizeAttenuation: true,
     transparent: true,
-    opacity: 0.22,
+    opacity: 0.35,
+    alphaTest: 0.02,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   })
@@ -115,10 +118,12 @@ function createRibbon(anchor: THREE.Vector3, accent: string, count: number): Rib
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
   const material = new THREE.PointsMaterial({
     color: new THREE.Color(accent).lerp(new THREE.Color(WARM), 0.35),
-    size: 0.04,
+    map: getSoftSprite(),
+    size: 0.06,
     sizeAttenuation: true,
     transparent: true,
-    opacity: 0.3,
+    opacity: 0.34,
+    alphaTest: 0.02,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   })
@@ -194,7 +199,7 @@ export function createJourneyField(scene: THREE.Scene, items: GalleryItem[], acc
       positions[i * 3 + 2] = bases[i * 3 + 2] + Math.cos(elapsed * 0.1 + ph * 0.6) * 0.22
     }
     geometry.attributes.position.needsUpdate = true
-    material.opacity = 0.22 * revealT
+    material.opacity = 0.35 * revealT
 
     pulse += delta
     for (const ribbon of ribbons) {
@@ -208,7 +213,7 @@ export function createJourneyField(scene: THREE.Scene, items: GalleryItem[], acc
         arr[i * 3 + 2] = p.z
       }
       ribbon.points.geometry.attributes.position.needsUpdate = true
-      ;(ribbon.points.material as THREE.PointsMaterial).opacity = 0.3 * revealT
+      ;(ribbon.points.material as THREE.PointsMaterial).opacity = 0.34 * revealT
     }
 
     for (const beacon of beacons) {
@@ -241,6 +246,7 @@ export function createJourneyField(scene: THREE.Scene, items: GalleryItem[], acc
       const mesh = o as THREE.Mesh
       if (mesh.geometry) mesh.geometry.dispose()
       const mat = mesh.material as THREE.Material | THREE.Material[] | undefined
+      // The dust sprite is shared by every mote and ribbon in the room, so it outlives them.
       if (Array.isArray(mat)) mat.forEach((m) => m.dispose())
       else mat?.dispose()
     })

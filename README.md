@@ -28,7 +28,8 @@ controller lasers all adopt that colour.
 
 ## Controls
 
-- **Desktop** — drag to look · scroll to zoom · click a piece → info card floats in 3D space.
+- **Desktop** — drag to look · scroll to zoom · click a work → its wall label opens (in VR the
+  card appears in the room instead).
 - **MOOD** — pick one of the four moods; the room re-tints to match.
 - **Room bar / ← →** — walk between the 10 rooms; with a label open, ← → step between works.
 - **TOUR** — guided walk through every room, starting where you are.

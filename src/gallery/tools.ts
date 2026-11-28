@@ -17,6 +17,8 @@ export interface ToolUI {
 }
 
 export function createTools(opts: {
+  /** Panel heading, from the exhibition data, so a change in the work count cannot go stale. */
+  title: string
   onPhoto: () => void
   onTour: () => void
   onStopTour: () => void
@@ -55,7 +57,7 @@ export function createTools(opts: {
 
   const listTitle = document.createElement('div')
   listTitle.className = 'panel-title'
-  listTitle.textContent = 'First Light — 58 works'
+  listTitle.textContent = opts.title
   listPanel.appendChild(listTitle)
 
   const list = document.createElement('div')
