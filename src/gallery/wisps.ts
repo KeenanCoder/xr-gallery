@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { getSoftSprite } from './sprite.ts'
 
 const COUNT = 240
 
@@ -33,10 +34,13 @@ export function createWisps(): Wisps {
 
   const material = new THREE.PointsMaterial({
     color: 0xa5b4ff,
-    size: 0.07,
+    // Soft round motes, not hard squares: these drift in front of the pictures.
+    map: getSoftSprite(),
+    size: 0.09,
     sizeAttenuation: true,
     transparent: true,
-    opacity: 0.4,
+    opacity: 0.3,
+    alphaTest: 0.02,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   })

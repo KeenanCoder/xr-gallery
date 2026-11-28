@@ -56,6 +56,11 @@ let peakFullBytes = 0
 
 const pad = (n: number) => String(n).padStart(3, '0')
 
+/** The thumbnail URL the cache asks for first, by work number (`artwork/018-thumb.webp`). */
+export function preparedThumbUrl(no: number): string {
+  return `artwork/${pad(no)}-thumb.webp`
+}
+
 function load(urls: string[]): Promise<HTMLImageElement | null> {
   const [url, ...rest] = urls
   if (!url) return Promise.resolve(null)
@@ -85,7 +90,9 @@ export async function artTexture(
   oldLoad: () => Promise<THREE.Texture>,
 ): Promise<THREE.Texture> {
   const prepared = config.no !== undefined ? `artwork/${pad(config.no)}` : null
-  const thumbUrls = [prepared && `${prepared}-thumb.webp`, config.thumb].filter(Boolean) as string[]
+  const thumbUrls = [config.no !== undefined ? preparedThumbUrl(config.no) : null, config.thumb].filter(
+    Boolean,
+  ) as string[]
   const fullUrls = [prepared && `${prepared}.webp`, config.image].filter(Boolean) as string[]
 
   const thumb = await load(thumbUrls)
