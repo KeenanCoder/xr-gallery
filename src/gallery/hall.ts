@@ -142,6 +142,13 @@ export function layoutRoom(room: Room): ArtworkConfig[] {
 // hairline, and the name high enough that its descenders clear the bottom one.
 const SIGN_TOP_Y = 116
 const SIGN_NAME_Y = 221
+// A classic gallery serif, the kind printed on museum title walls. Only fonts already on the
+// visitor's device: a web font would cost a download, and the canvas could draw before it arrived.
+// Palatino Linotype / Book Antiqua ship with Windows, Palatino with macOS and iOS, URW Palladio
+// with most Linux; Georgia is the fallback everywhere else.
+const SIGN_SERIF = "'Palatino Linotype', 'Book Antiqua', Palatino, 'URW Palladio L', Georgia, serif"
+const SIGN_TOP_FONT = `700 56px ${SIGN_SERIF}`
+const SIGN_NAME_FONT = `italic 700 124px ${SIGN_SERIF}`
 
 /** Wall lettering above the back wall: "ROOM 3" over the room's name. */
 export function createRoomSign(room: Room): THREE.Mesh {
@@ -155,17 +162,17 @@ export function createRoomSign(room: Room): THREE.Mesh {
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   if (room.name) {
-    ctx.font = '700 58px system-ui, sans-serif'
+    ctx.font = SIGN_TOP_FONT
     ctx.letterSpacing = '22px'
     ctx.fillText(`${EXHIBITION.toUpperCase()}  ·  ROOM ${room.number}`, cw / 2, SIGN_TOP_Y)
-    ctx.font = 'italic 700 120px Georgia, serif'
+    ctx.font = SIGN_NAME_FONT
     ctx.letterSpacing = '2px'
     ctx.fillText(room.name, cw / 2, SIGN_NAME_Y)
   } else {
-    ctx.font = '700 58px system-ui, sans-serif'
+    ctx.font = SIGN_TOP_FONT
     ctx.letterSpacing = '22px'
     ctx.fillText(EXHIBITION.toUpperCase(), cw / 2, SIGN_TOP_Y)
-    ctx.font = 'italic 700 120px Georgia, serif'
+    ctx.font = SIGN_NAME_FONT
     ctx.letterSpacing = '2px'
     ctx.fillText(`Room ${room.number}`, cw / 2, SIGN_NAME_Y)
   }
@@ -214,10 +221,10 @@ export function createRoomSign(room: Room): THREE.Mesh {
 }
 
 function measureSignLines(ctx: CanvasRenderingContext2D, room: Room): number[] {
-  ctx.font = '700 58px system-ui, sans-serif'
+  ctx.font = SIGN_TOP_FONT
   ctx.letterSpacing = '22px'
   const top = ctx.measureText(room.name ? `${EXHIBITION.toUpperCase()}  ·  ROOM ${room.number}` : EXHIBITION.toUpperCase()).width
-  ctx.font = 'italic 700 120px Georgia, serif'
+  ctx.font = SIGN_NAME_FONT
   ctx.letterSpacing = '2px'
   const name = ctx.measureText(room.name ?? `Room ${room.number}`).width
   return [top, name]
