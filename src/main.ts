@@ -119,15 +119,29 @@ controls.maxDistance = 12
 const { W, H, D } = GALLERY
 
 // The visitor stays inside the room. Orbiting, zooming or panning could carry the camera through
-// a wall or out of the open front, where the room reads as a box with cut-away edges. Clamping
-// the position every frame stops it at the wall; OrbitControls re-reads the clamped position on
-// its next update, so nothing drifts. ROOM_MARGIN keeps the near plane off the wall surface.
+// a wall or out of the open front, where the room reads as a box with cut-away edges. The orbit
+// target is kept in the room, and when the orbit would take the camera past a wall, the camera
+// is drawn in along its line of sight to the wall instead, so the turn carries on at the same
+// angle with a little zoom in. Once the wall is no longer in the way the camera returns to the
+// visitor's own zoom (orbit.radius). ROOM_MARGIN keeps the near plane off the wall surface.
 const ROOM_MARGIN = 0.35
 const roomMin = new THREE.Vector3(-W / 2 + ROOM_MARGIN, ROOM_MARGIN, -D / 2 + ROOM_MARGIN)
 const roomMax = new THREE.Vector3(W / 2 - ROOM_MARGIN, H - ROOM_MARGIN, D / 2 - ROOM_MARGIN)
 function clampToRoom(v: THREE.Vector3): THREE.Vector3 {
   return v.clamp(roomMin, roomMax)
 }
+/** How far from `origin` (inside the room) along unit `dir` before leaving it. */
+function roomExitDistance(origin: THREE.Vector3, dir: THREE.Vector3): number {
+  let t = Infinity
+  for (const axis of ['x', 'y', 'z'] as const) {
+    const d = dir[axis]
+    if (d > 1e-6) t = Math.min(t, (roomMax[axis] - origin[axis]) / d)
+    else if (d < -1e-6) t = Math.min(t, (roomMin[axis] - origin[axis]) / d)
+  }
+  return t
+}
+const orbit = { radius: 0, pulledIn: false }
+const orbitDir = new THREE.Vector3()
 
 // Gallery lighting: dim enough that the wall reads as near-black and the pictures carry the
 // light. Lit evenly at full strength the room turns milky grey and the art stops glowing.
@@ -1183,7 +1197,6 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has('perf')) {
 }
 
 const viewPos = new THREE.Vector3()
-const clampPrev = new THREE.Vector3()
 let elapsed = 0
 renderer.setAnimationLoop(() => {
   perf?.begin()
@@ -1253,12 +1266,27 @@ renderer.setAnimationLoop(() => {
     }
   }
 
-  if (controls.enabled && !focus.active) controls.update()
   // In a headset the visitor's own head is the camera, so only the desktop and phone view is held.
-  if (!(renderer.xr as unknown as { isPresenting: boolean }).isPresenting) {
+  const inXR = (renderer.xr as unknown as { isPresenting: boolean }).isPresenting
+  const orbiting = controls.enabled && !focus.active && !inXR
+  // Undo last frame's pull-in before OrbitControls reads the camera, so it keeps the visitor's zoom.
+  if (orbiting && orbit.pulledIn) {
+    orbitDir.subVectors(camera.position, controls.target).normalize()
+    camera.position.copy(controls.target).addScaledVector(orbitDir, orbit.radius)
+  }
+  if (controls.enabled && !focus.active) controls.update()
+  if (!inXR) {
     clampToRoom(controls.target)
-    clampPrev.copy(camera.position)
-    if (!clampToRoom(camera.position).equals(clampPrev)) camera.lookAt(controls.target)
+    orbitDir.subVectors(camera.position, controls.target)
+    const r = orbitDir.length()
+    orbit.radius = r // the visitor's zoom (restored above), or where a glide has put the camera
+    orbitDir.divideScalar(r || 1)
+    const room = Math.max(roomExitDistance(controls.target, orbitDir), 0.4)
+    orbit.pulledIn = r > room
+    if (orbit.pulledIn) {
+      camera.position.copy(controls.target).addScaledVector(orbitDir, room)
+      camera.lookAt(controls.target)
+    }
   }
   if ((renderer.xr as unknown as { isPresenting: boolean }).isPresenting) {
     renderer.xr.getCamera().getWorldPosition(viewPos)
