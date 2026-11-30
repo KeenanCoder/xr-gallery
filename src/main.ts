@@ -29,7 +29,7 @@ import { createTools, type ToolUI } from './gallery/tools.ts'
 import type { ThemeTargets } from './gallery/themes.ts'
 import { createSoundscape } from './gallery/sound.ts'
 import { installTextureCache } from './gallery/textureCache.ts'
-import { createMoodModal, moodById } from './gallery/mood.ts'
+import { createMoodModal, moodById, MOOD_MOTION, NEUTRAL_MOTION, type Mood, type MoodMotion } from './gallery/mood.ts'
 import { createWisps } from './gallery/wisps.ts'
 import { createJourneyField } from './gallery/journey.ts'
 
@@ -249,12 +249,12 @@ scene.add(wisps.points)
 const sound = createSoundscape(false)
 
 let journey = createJourneyField(scene, [], initialTheme.accent)
-// Dynamic is the one mood whose room moves more: deeper breathing and a hint of speed.
-let moodEnergy = 0
-function setMoodEnergy(moodId: string) {
-  moodEnergy = moodId === 'dynamic' ? 1 : 0
-  journey.setEnergy(moodEnergy)
-  wisps.setSpeed(1 + 0.3 * moodEnergy)
+// Each mood sets the room's pace: how the floor pools breathe and how the motes drift.
+let moodMotion: MoodMotion = NEUTRAL_MOTION
+function setMoodMotion(mood: Mood) {
+  moodMotion = MOOD_MOTION[mood.robotM]
+  journey.setMotion(moodMotion)
+  wisps.setMotion(moodMotion)
 }
 
 const raycaster = new THREE.Raycaster()
@@ -543,7 +543,7 @@ const moodModal = createMoodModal({
   fallbackFocus: () => tools?.feelBtn ?? null,
   onApply(mood) {
     moodAccent = mood.accent
-    setMoodEnergy(mood.id)
+    setMoodMotion(mood)
     settings.setThemeId(mood.themeId)
     pushAccent(settings.currentTheme().accent)
     localStorage.setItem(MOOD_KEY, mood.id)
@@ -609,7 +609,7 @@ if (localStorage.getItem(VISITED_KEY)) {
   const saved = moodById(localStorage.getItem(MOOD_KEY))
   if (saved) {
     moodAccent = saved.accent
-    setMoodEnergy(saved.id)
+    setMoodMotion(saved)
     pushAccent(settings.currentTheme().accent)
     moodLine.textContent = `“${saved.line}”`
     moodLine.style.color = saved.accent
@@ -782,7 +782,7 @@ async function buildRoom(index: number): Promise<void> {
 
   journey.dispose()
   journey = createJourneyField(scene, layout, currentAccent)
-  journey.setEnergy(moodEnergy)
+  journey.setMotion(moodMotion, true)
   journey.reveal(reveal.active ? reveal.t : 1)
   pushAccent(settings.currentTheme().accent)
 

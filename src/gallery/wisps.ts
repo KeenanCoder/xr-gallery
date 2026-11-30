@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { getSoftSprite } from './sprite.ts'
+import { NEUTRAL_MOTION, easeMotion, type MoodMotion } from './mood.ts'
 
 const COUNT = 240
 
@@ -7,8 +8,8 @@ export interface Wisps {
   points: THREE.Points
   material: THREE.PointsMaterial
   update: (time: number) => void
-  /** Drift speed multiplier: 1 normally, a little more for the Dynamic mood. Eases in. */
-  setSpeed: (speed: number) => void
+  /** The mood's pace: speed, how in-step the motes are, and how low they hang. Eases in. */
+  setMotion: (motion: MoodMotion) => void
 }
 
 export function createWisps(): Wisps {
@@ -50,26 +51,29 @@ export function createWisps(): Wisps {
   const points = new THREE.Points(geometry, material)
   points.frustumCulled = false
 
-  let time = Math.random() * 100
-  let speed = 1
-  let speedGoal = 1
+  // Each mote advances its own phase, so a change of pace never makes it jump.
+  const phase = new Float32Array(phases)
+  const motion: MoodMotion = { ...NEUTRAL_MOTION }
+  let motionGoal: MoodMotion = NEUTRAL_MOTION
 
   return {
     points,
     material,
     update(passed: number) {
-      speed += (speedGoal - speed) * Math.min(passed * 1.5, 1)
-      time += passed * speed
+      easeMotion(motion, motionGoal, Math.min(passed * 1.2, 1))
+      // In step (`order`): speeds drawn toward one shared pace, loops drawn tighter.
+      const spread = 1 - 0.35 * motion.order
       for (let i = 0; i < COUNT; i++) {
-        const s = time * speeds[i] + phases[i]
-        positions[i * 3] = bases[i * 3] + Math.sin(s * 0.5) * 0.5
-        positions[i * 3 + 1] = bases[i * 3 + 1] + Math.sin(s) * 0.45
-        positions[i * 3 + 2] = bases[i * 3 + 2] + Math.cos(s * 0.7) * 0.5
+        phase[i] += passed * motion.drift * (speeds[i] + (0.35 - speeds[i]) * motion.order)
+        const s = phase[i]
+        positions[i * 3] = bases[i * 3] + Math.sin(s * 0.5) * 0.5 * spread
+        positions[i * 3 + 1] = Math.max(0.15, bases[i * 3 + 1] + motion.sag + Math.sin(s) * 0.45 * spread)
+        positions[i * 3 + 2] = bases[i * 3 + 2] + Math.cos(s * 0.7) * 0.5 * spread
       }
       geometry.attributes.position.needsUpdate = true
     },
-    setSpeed(s: number) {
-      speedGoal = s
+    setMotion(m: MoodMotion) {
+      motionGoal = m
     },
   }
 }
