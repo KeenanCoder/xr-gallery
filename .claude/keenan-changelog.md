@@ -23,7 +23,7 @@ Entry format:
 
 ---
 
-## 2026-11-29 · polish/workflow-notes · PR # (open)
+## 2026-11-29 · polish/workflow-notes · [PR #25](https://github.com/ipmdgit/xr-gallery/pull/25) (open)
 **Why:** Shared working rules, plus a record of our changes, to keep sessions short and the reviews clear.
 **What changed:**
 - Added `.claude/CLAUDE.md`: scope, design invariants, git flow, pre-PR checks, communication rules.
