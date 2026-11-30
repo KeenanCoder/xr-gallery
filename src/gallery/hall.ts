@@ -164,6 +164,8 @@ export function createRoomSign(room: Room): THREE.Mesh {
     ctx.letterSpacing = '2px'
     ctx.fillText(`Room ${room.number}`, cw / 2, 210)
   }
+  // Widest line, measured while its font and spacing are still set, so the panel fits the name.
+  const textPx = Math.max(...measureSignLines(ctx, room))
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace
   tex.anisotropy = 8
@@ -172,9 +174,67 @@ export function createRoomSign(room: Room): THREE.Mesh {
     new THREE.PlaneGeometry(width, (width * ch) / cw),
     new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 1, depthWrite: false }),
   )
-  mesh.position.set(0, 4.15, -GALLERY.D / 2 + 0.02)
+  // Just proud of the panel's face, which stands 4 cm off the wall.
+  mesh.position.set(0, 4.15, -GALLERY.D / 2 + 0.045)
   mesh.name = 'room-sign'
+
+  // The title panel: a shallow board behind the lettering, like a title wall in a museum, so the
+  // words sit on something instead of floating on the wall. Lit like the walls (no light of its
+  // own) and kept dark, so it never competes with the art below. It spans from just under the
+  // picture rail (4.625 m) to under the room name; its width follows the text.
+  const panelW = THREE.MathUtils.clamp((textPx / cw) * width + 0.9, 4, 8.6)
+  const panelTop = 4.56
+  const panelBottom = 3.56
+  const panelH = panelTop - panelBottom
+  const panelY = (panelTop + panelBottom) / 2 - mesh.position.y
+  const panel = new THREE.Mesh(
+    new THREE.BoxGeometry(panelW, panelH, 0.035),
+    new THREE.MeshStandardMaterial({ color: 0x1b1b22, roughness: 0.85, metalness: 0.05, envMapIntensity: 0.18 }),
+  )
+  panel.position.set(0, panelY, -0.0225)
+  panel.userData.signPanel = true
+  mesh.add(panel)
+
+  // A hairline of the mood colour along the top and bottom edges.
+  for (const edge of [1, -1]) {
+    const line = new THREE.Mesh(
+      new THREE.PlaneGeometry(panelW - 0.36, 0.014),
+      new THREE.MeshBasicMaterial({ color: 0xf5b942, transparent: true, opacity: 0.85 }),
+    )
+    line.position.set(0, panelY + edge * (panelH / 2 - 0.09), -0.004)
+    line.userData.signAccent = true
+    mesh.add(line)
+  }
   return mesh
+}
+
+function measureSignLines(ctx: CanvasRenderingContext2D, room: Room): number[] {
+  ctx.font = '600 58px system-ui, sans-serif'
+  ctx.letterSpacing = '22px'
+  const top = ctx.measureText(room.name ? `${EXHIBITION.toUpperCase()}  ·  ROOM ${room.number}` : EXHIBITION.toUpperCase()).width
+  ctx.font = 'italic 400 120px Georgia, serif'
+  ctx.letterSpacing = '2px'
+  const name = ctx.measureText(room.name ?? `Room ${room.number}`).width
+  return [top, name]
+}
+
+const WHITE = new THREE.Color(0xffffff)
+const tmpAccent = new THREE.Color()
+
+/**
+ * Follow the mood: lettering in a pale tint of the accent, hairlines in the accent itself, and the
+ * panel in the theme's wall colour, nudged toward the accent and a shade lighter, so it reads as
+ * a board on the wall in every theme instead of a fixed grey patch.
+ */
+export function tintRoomSign(sign: THREE.Mesh, accent: string, wall: THREE.Color): void {
+  tmpAccent.set(accent)
+  ;(sign.material as THREE.MeshBasicMaterial).color.copy(tmpAccent).lerp(WHITE, 0.45)
+  sign.traverse((o) => {
+    const mat = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | THREE.MeshStandardMaterial | undefined
+    if (!mat) return
+    if (o.userData.signAccent) mat.color.copy(tmpAccent)
+    if (o.userData.signPanel) mat.color.copy(wall).lerp(tmpAccent, 0.1).offsetHSL(0, 0, 0.03)
+  })
 }
 
 let washTexture: THREE.CanvasTexture | null = null

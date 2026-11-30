@@ -18,6 +18,7 @@ import {
   layoutRoom,
   roomLabel,
   createRoomSign,
+  tintRoomSign,
   createWash,
   prefetchRoom,
 } from './gallery/hall.ts'
@@ -271,7 +272,7 @@ function pushAccent(themeAccent: string) {
   infoCard.setAccent(accent)
   journey.setAccent(accent)
   plaque.setAccent(accent)
-  if (roomSign) (roomSign.material as THREE.MeshBasicMaterial).color.set(accent).lerp(new THREE.Color(0xffffff), 0.45)
+  if (roomSign) tintRoomSign(roomSign, accent, wallMat.color)
   const tint = new THREE.Color(accent)
   for (const laser of laserMats) laser.color.copy(tint)
 }
