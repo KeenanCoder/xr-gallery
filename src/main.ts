@@ -113,9 +113,21 @@ controls.enableDamping = true
 controls.target.set(0, 1.9, 0)
 controls.maxPolarAngle = Math.PI / 2 + 0.09
 controls.minDistance = 0.8
-controls.maxDistance = 30
+// The room is 18 x 12 m; past about 12 m from the centre the view would be outside it anyway.
+controls.maxDistance = 12
 
 const { W, H, D } = GALLERY
+
+// The visitor stays inside the room. Orbiting, zooming or panning could carry the camera through
+// a wall or out of the open front, where the room reads as a box with cut-away edges. Clamping
+// the position every frame stops it at the wall; OrbitControls re-reads the clamped position on
+// its next update, so nothing drifts. ROOM_MARGIN keeps the near plane off the wall surface.
+const ROOM_MARGIN = 0.35
+const roomMin = new THREE.Vector3(-W / 2 + ROOM_MARGIN, ROOM_MARGIN, -D / 2 + ROOM_MARGIN)
+const roomMax = new THREE.Vector3(W / 2 - ROOM_MARGIN, H - ROOM_MARGIN, D / 2 - ROOM_MARGIN)
+function clampToRoom(v: THREE.Vector3): THREE.Vector3 {
+  return v.clamp(roomMin, roomMax)
+}
 
 // Gallery lighting: dim enough that the wall reads as near-black and the pictures carry the
 // light. Lit evenly at full strength the room turns milky grey and the art stops glowing.
@@ -720,7 +732,8 @@ function viewFor(group: THREE.Group, item: GalleryItem): { pos: THREE.Vector3; l
 
 function startFocus(group: THREE.Group, item: GalleryItem) {
   const v = viewFor(group, item)
-  cameraGoal.copy(v.pos)
+  // Clamped too: if a large work's ideal viewpoint were past a wall, the glide could never arrive.
+  cameraGoal.copy(clampToRoom(v.pos))
   lookGoal.copy(v.look)
   focus.pos.copy(cameraGoal)
   focus.look.copy(lookGoal)
@@ -1170,6 +1183,7 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has('perf')) {
 }
 
 const viewPos = new THREE.Vector3()
+const clampPrev = new THREE.Vector3()
 let elapsed = 0
 renderer.setAnimationLoop(() => {
   perf?.begin()
@@ -1240,6 +1254,12 @@ renderer.setAnimationLoop(() => {
   }
 
   if (controls.enabled && !focus.active) controls.update()
+  // In a headset the visitor's own head is the camera, so only the desktop and phone view is held.
+  if (!(renderer.xr as unknown as { isPresenting: boolean }).isPresenting) {
+    clampToRoom(controls.target)
+    clampPrev.copy(camera.position)
+    if (!clampToRoom(camera.position).equals(clampPrev)) camera.lookAt(controls.target)
+  }
   if ((renderer.xr as unknown as { isPresenting: boolean }).isPresenting) {
     renderer.xr.getCamera().getWorldPosition(viewPos)
   } else {
