@@ -743,6 +743,67 @@ document.body.appendChild(fadeEl)
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
+// Changing rooms reads as walking through a doorway: drift forward as the screen dims, then
+// arrive a step inside the new room and settle back to its home view as it brightens.
+// The fade lengths are written to #room-fade's CSS variable, so the fade and the drift agree.
+const FADE_OUT_MS = 500
+const FADE_IN_MS = 700
+const STEP_OUT_M = 1.5
+const STEP_IN_M = 1.2
+const easeIn = (t: number) => t * t
+const easeOut = (t: number) => 1 - (1 - t) ** 3
+const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+// A timed camera move, stepped by the render loop. Unlike the focus lerp it runs on the clock,
+// so the drift keeps pace with the CSS fade at any frame rate. The look point stays put.
+const dolly = {
+  active: false,
+  start: 0,
+  ms: 1,
+  from: new THREE.Vector3(),
+  to: new THREE.Vector3(),
+  ease: easeIn,
+  done: () => {},
+}
+
+function runDolly(to: THREE.Vector3, ms: number, ease: (t: number) => number): Promise<void> {
+  return new Promise((resolve) => {
+    dolly.from.copy(camera.position)
+    dolly.to.copy(to)
+    dolly.start = performance.now()
+    dolly.ms = ms
+    dolly.ease = ease
+    dolly.done = resolve
+    dolly.active = true
+  })
+}
+
+function stepDolly(now: number) {
+  if (!dolly.active) return
+  const t = Math.min((now - dolly.start) / dolly.ms, 1)
+  // Entering VR mid-move hands the camera to the headset, so stop moving it.
+  if (!isPresenting()) {
+    camera.position.lerpVectors(dolly.from, dolly.to, dolly.ease(t))
+    camera.lookAt(controls.target)
+  }
+  if (t >= 1 || isPresenting()) {
+    dolly.active = false
+    dolly.done()
+  }
+}
+
+/** A point `metres` from `from` towards `look`, but never more than halfway, so it can't pass what it looks at. */
+function stepToward(from: THREE.Vector3, look: THREE.Vector3, metres: number): THREE.Vector3 {
+  const ahead = look.clone().sub(from)
+  const step = Math.min(metres, ahead.length() / 2)
+  return from.clone().addScaledVector(ahead.normalize(), step)
+}
+
+function setFade(on: boolean, ms: number) {
+  fadeEl.style.setProperty('--room-fade-ms', `${ms}ms`)
+  fadeEl.classList.toggle('on', on)
+}
+
 async function buildRoom(index: number): Promise<void> {
   const layout = roomLayouts[index]
   const groups = await Promise.all(layout.map((cfg) => createArtwork(cfg)))
@@ -792,31 +853,50 @@ async function goToRoom(index: number, workId?: string): Promise<void> {
   transitioning = true
   infoCard.hide()
   plaque.hide()
-  fadeEl.classList.add('on')
-  await wait(380)
+  // A glide still running would fight the drift.
+  focus.active = false
+  // In VR the headset is the camera, and reduced motion asks for none: both keep only the fade.
+  const walk = !isPresenting() && !prefersReducedMotion()
+  setFade(true, FADE_OUT_MS)
+  // Wait for the fade as well as the drift, so the swap is never seen even if frames stall.
+  await Promise.all([
+    wait(FADE_OUT_MS),
+    walk ? runDolly(stepToward(camera.position, controls.target, STEP_OUT_M), FADE_OUT_MS, easeIn) : null,
+  ])
   await buildRoom(index)
   focus.active = false
   const item = workId ? itemById.get(workId) : undefined
   const group = item ? artworkGroups.get(item.id) : undefined
-  if (item && group) {
+  if (item && group && !walk) {
     const v = viewFor(group, item)
     camera.position.copy(v.pos)
     controls.target.copy(v.look)
-    showWork(item, false)
   } else {
-    camera.position.copy(homePos)
+    // Arrive a step inside the room; the drift below settles back to the home view.
+    camera.position.copy(walk ? stepToward(homePos, homeLook, STEP_IN_M) : homePos)
     controls.target.copy(homeLook)
+  }
+  if (item && group) {
+    labelWork(item, group)
+  } else {
     activeWorkId = null
     tools.setActiveItem(null)
     setHash(`room-${ROOMS[index].number}`)
   }
   controls.update()
-  fadeEl.classList.remove('on')
+  setFade(false, FADE_IN_MS)
+  if (walk) {
+    await runDolly(homePos, FADE_IN_MS, easeOut)
+    // Settled in the room, now fly to the work. The label and hash were set on arrival.
+    if (item && group) startFocus(group, item)
+  }
   transitioning = false
 }
 
 /** Show a work's label and, with `fly`, glide the camera to it. Crosses rooms if it has to. */
 function showWork(item: ArtworkConfig, fly = true) {
+  // Mid-transition the camera belongs to the room change, so picks are ignored, as room clicks are.
+  if (transitioning) return
   const room = ROOMS.findIndex((r) => r.number === item.room)
   if (room !== currentRoom) {
     void goToRoom(room, item.id)
@@ -825,6 +905,11 @@ function showWork(item: ArtworkConfig, fly = true) {
   const group = artworkGroups.get(item.id)
   if (!group) return
   if (fly) startFocus(group, item)
+  labelWork(item, group)
+}
+
+/** Show a work's label and mark it as the current one, without moving the camera. */
+function labelWork(item: ArtworkConfig, group: THREE.Group) {
   if (isPresenting()) {
     infoCard.show(item, cardSpotFor(group, item))
   } else {
@@ -1219,7 +1304,9 @@ renderer.setAnimationLoop(() => {
 
   updateGlows(artworkGroups.values(), hovered)
 
-  if (focus.active) {
+  stepDolly(performance.now())
+  // A room change's drift owns the camera until it ends; a glide asked for meanwhile waits.
+  if (focus.active && !dolly.active) {
     camera.position.lerp(focus.pos, 0.06)
     controls.target.lerp(focus.look, 0.06)
     // controls.update() is skipped during a glide, so turn here or the view snaps when it ends.
@@ -1239,7 +1326,7 @@ renderer.setAnimationLoop(() => {
     }
   }
 
-  if (controls.enabled && !focus.active) controls.update()
+  if (controls.enabled && !focus.active && !dolly.active) controls.update()
   if ((renderer.xr as unknown as { isPresenting: boolean }).isPresenting) {
     renderer.xr.getCamera().getWorldPosition(viewPos)
   } else {
