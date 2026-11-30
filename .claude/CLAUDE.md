@@ -15,9 +15,14 @@ client-only: no backend, no API. Background is in `README.md` and `docs/`. Read 
 - Phone performance matters: no new lights or shadow casters, and stay within `docs/texture-budget.md`.
 - Every UI change is checked at 390 px wide as well as on desktop.
 
-## Git
-- Branch off `dev` as `polish/<topic>`. One concern per branch, and keep PRs small.
-- Never commit to `dev` or `main` directly. Open a PR into `dev`; it is merged after review.
+## Git (fork → PR → review → merge)
+Remotes: `origin` = `ipmdgit/xr-gallery` (read only, never push), `fork` = your own fork (all pushes go here).
+1. `git fetch origin` and branch off the latest `origin/dev` as `polish/<topic>`. One concern per branch, and keep PRs small.
+2. Make the change, commit, then run the checks below (plus any light tests).
+3. `git push fork polish/<topic>`.
+4. Open a PR: fork's `polish/<topic>` → `ipmdgit/xr-gallery` `dev`. Opening it changes nothing in `dev`.
+5. The maintainer (Jason) reviews and merges, or asks for changes (push more commits to the same branch).
+- Never commit to `dev` or `main` directly, and never force-push to a branch that has an open PR.
 
 ## Before every PR
 1. `npx tsc --noEmit`
