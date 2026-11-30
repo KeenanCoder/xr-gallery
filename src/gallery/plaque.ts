@@ -10,6 +10,8 @@ export interface Plaque {
   hide: () => void
   isOpen: () => boolean
   setAccent: (hex: string) => void
+  /** The label's right edge in screen px, so the camera can frame a work clear of it. */
+  rightEdge: () => number
 }
 
 export function createPlaque(opts: {
@@ -108,5 +110,7 @@ export function createPlaque(opts: {
     setAccent(hex) {
       el.style.setProperty('--accent', hex)
     },
+    // Measurable while closed too: a hidden label keeps its layout, and its slide-in is vertical.
+    rightEdge: () => el.getBoundingClientRect().right,
   }
 }
