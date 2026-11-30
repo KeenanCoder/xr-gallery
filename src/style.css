@@ -985,3 +985,37 @@ button.vr {
 body.photo-mode .ui {
   visibility: hidden;
 }
+/* Desktop: LIST is a sidebar, not a floating window. It runs the full height of the screen,
+   flush against the right edge, with one border on the side that meets the room. */
+@media (min-width: 641px) {
+  #list-panel {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    box-sizing: border-box;
+    max-height: none;
+    padding: 24px 16px;
+    border: none;
+    border-left: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 0;
+    box-shadow: -18px 0 50px rgba(0, 0, 0, 0.45);
+    animation: list-sheet-in 0.28s ease both;
+  }
+}
+
+@keyframes list-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #list-panel {
+    animation: none;
+  }
+}
