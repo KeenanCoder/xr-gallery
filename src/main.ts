@@ -35,6 +35,8 @@ import { createJourneyField } from './gallery/journey.ts'
 
 const MOOD_KEY = 'echosphere:mood'
 const VISITED_KEY = 'echosphere:visited'
+// The mood that paces a room change (see WALK_PACE). Declared up here: a saved mood sets it on load.
+let walkMood: string | null = null
 
 // Every work in the hall, in walking order. Each room is laid out once up front; only the
 // current room is ever built in the scene.
@@ -536,6 +538,7 @@ const moodModal = createMoodModal({
   fallbackFocus: () => tools?.feelBtn ?? null,
   onApply(mood) {
     moodAccent = mood.accent
+    walkMood = mood.robotM
     settings.setThemeId(mood.themeId)
     pushAccent(settings.currentTheme().accent)
     localStorage.setItem(MOOD_KEY, mood.id)
@@ -601,6 +604,7 @@ if (localStorage.getItem(VISITED_KEY)) {
   const saved = moodById(localStorage.getItem(MOOD_KEY))
   if (saved) {
     moodAccent = saved.accent
+    walkMood = saved.robotM
     pushAccent(settings.currentTheme().accent)
     moodLine.textContent = `“${saved.line}”`
     moodLine.style.color = saved.accent
@@ -746,11 +750,24 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 // Changing rooms reads as walking through a doorway: drift forward as the screen dims, then
 // arrive a step inside the new room and settle back to its home view as it brightens.
 // The fade lengths are written to #room-fade's CSS variable, so the fade and the drift agree.
-const FADE_OUT_MS = 500
-const FADE_IN_MS = 700
-const STEP_OUT_M = 1.5
-const STEP_IN_M = 1.2
-const easeIn = (t: number) => t * t
+// The walk takes the visitor's mood's time: Sad lingers with a short, heavy step, Calm is unhurried,
+// Warm (and no mood yet) is the middle pace, Dynamic is quick with a longer stride.
+interface WalkPace {
+  outMs: number
+  inMs: number
+  stepOut: number
+  stepIn: number
+}
+const MIDDLE_PACE: WalkPace = { outMs: 1000, inMs: 1200, stepOut: 1.5, stepIn: 1.2 }
+const WALK_PACE: Record<string, WalkPace> = {
+  warm: MIDDLE_PACE,
+  sad: { outMs: 1500, inMs: 1700, stepOut: 1.0, stepIn: 0.8 },
+  calm: { outMs: 1300, inMs: 1500, stepOut: 1.3, stepIn: 1.0 },
+  dynamic: { outMs: 650, inMs: 800, stepOut: 1.8, stepIn: 1.4 },
+}
+const walkPace = (): WalkPace => (walkMood && WALK_PACE[walkMood]) || MIDDLE_PACE
+// Leaving starts gently and ends gently: a patient step, not a lurch.
+const easeInOut = (t: number) => (1 - Math.cos(Math.PI * t)) / 2
 const easeOut = (t: number) => 1 - (1 - t) ** 3
 const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -762,7 +779,7 @@ const dolly = {
   ms: 1,
   from: new THREE.Vector3(),
   to: new THREE.Vector3(),
-  ease: easeIn,
+  ease: easeInOut,
   done: () => {},
 }
 
@@ -857,11 +874,12 @@ async function goToRoom(index: number, workId?: string): Promise<void> {
   focus.active = false
   // In VR the headset is the camera, and reduced motion asks for none: both keep only the fade.
   const walk = !isPresenting() && !prefersReducedMotion()
-  setFade(true, FADE_OUT_MS)
+  const pace = walkPace()
+  setFade(true, pace.outMs)
   // Wait for the fade as well as the drift, so the swap is never seen even if frames stall.
   await Promise.all([
-    wait(FADE_OUT_MS),
-    walk ? runDolly(stepToward(camera.position, controls.target, STEP_OUT_M), FADE_OUT_MS, easeIn) : null,
+    wait(pace.outMs),
+    walk ? runDolly(stepToward(camera.position, controls.target, pace.stepOut), pace.outMs, easeInOut) : null,
   ])
   await buildRoom(index)
   focus.active = false
@@ -873,7 +891,7 @@ async function goToRoom(index: number, workId?: string): Promise<void> {
     controls.target.copy(v.look)
   } else {
     // Arrive a step inside the room; the drift below settles back to the home view.
-    camera.position.copy(walk ? stepToward(homePos, homeLook, STEP_IN_M) : homePos)
+    camera.position.copy(walk ? stepToward(homePos, homeLook, pace.stepIn) : homePos)
     controls.target.copy(homeLook)
   }
   if (item && group) {
@@ -884,9 +902,9 @@ async function goToRoom(index: number, workId?: string): Promise<void> {
     setHash(`room-${ROOMS[index].number}`)
   }
   controls.update()
-  setFade(false, FADE_IN_MS)
+  setFade(false, pace.inMs)
   if (walk) {
-    await runDolly(homePos, FADE_IN_MS, easeOut)
+    await runDolly(homePos, pace.inMs, easeOut)
     // Settled in the room, now fly to the work. The label and hash were set on arrival.
     if (item && group) startFocus(group, item)
   }
