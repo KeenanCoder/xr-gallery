@@ -7,6 +7,8 @@ export interface Wisps {
   points: THREE.Points
   material: THREE.PointsMaterial
   update: (time: number) => void
+  /** Drift speed multiplier: 1 normally, a little more for the Dynamic mood. Eases in. */
+  setSpeed: (speed: number) => void
 }
 
 export function createWisps(): Wisps {
@@ -49,12 +51,15 @@ export function createWisps(): Wisps {
   points.frustumCulled = false
 
   let time = Math.random() * 100
+  let speed = 1
+  let speedGoal = 1
 
   return {
     points,
     material,
     update(passed: number) {
-      time += passed
+      speed += (speedGoal - speed) * Math.min(passed * 1.5, 1)
+      time += passed * speed
       for (let i = 0; i < COUNT; i++) {
         const s = time * speeds[i] + phases[i]
         positions[i * 3] = bases[i * 3] + Math.sin(s * 0.5) * 0.5
@@ -62,6 +67,9 @@ export function createWisps(): Wisps {
         positions[i * 3 + 2] = bases[i * 3 + 2] + Math.cos(s * 0.7) * 0.5
       }
       geometry.attributes.position.needsUpdate = true
+    },
+    setSpeed(s: number) {
+      speedGoal = s
     },
   }
 }

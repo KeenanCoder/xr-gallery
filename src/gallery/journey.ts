@@ -30,6 +30,8 @@ export interface JourneyField {
   update: (delta: number, elapsed: number) => void
   reveal: (t: number) => void
   setAccent: (hex: string) => void
+  /** 0 = the usual calm breathing, 1 = Dynamic: the floor pools breathe deeper and faster. Eases in. */
+  setEnergy: (energy: number) => void
   dispose: () => void
 }
 
@@ -189,6 +191,10 @@ export function createJourneyField(scene: THREE.Scene, items: GalleryItem[], acc
 
   let revealT = 1
   let pulse = 0
+  // Breathing advances by its own phase, so a change of rate never jumps the pulse.
+  let breath = 0
+  let energy = 0
+  let energyGoal = 0
 
   function update(delta: number, elapsed: number) {
     const { positions, phases, bases, geometry, material } = dustData
@@ -202,8 +208,10 @@ export function createJourneyField(scene: THREE.Scene, items: GalleryItem[], acc
     material.opacity = 0.35 * revealT
 
     pulse += delta
+    energy += (energyGoal - energy) * Math.min(delta * 1.5, 1)
+    breath += delta * (0.9 + 0.8 * energy)
     for (const ribbon of ribbons) {
-      ribbon.progress = (ribbon.progress + delta * 0.035) % 1
+      ribbon.progress = (ribbon.progress + delta * 0.035 * (1 + 0.3 * energy)) % 1
       const arr = ribbon.points.geometry.attributes.position.array as Float32Array
       for (let i = 0; i < ribbon.count; i++) {
         const t = (i / ribbon.count + ribbon.progress) % 1
@@ -217,7 +225,9 @@ export function createJourneyField(scene: THREE.Scene, items: GalleryItem[], acc
     }
 
     for (const beacon of beacons) {
-      const breathe = 0.82 + Math.sin(pulse * 0.9 + beacon.anchor.x) * 0.18
+      // Calm: a gentle 0.64-1.0 swell. Dynamic: a deeper 0.3-1.12 one, so the room visibly breathes.
+      const depth = 0.18 + 0.23 * energy
+      const breathe = 0.82 - 0.12 * energy + Math.sin(breath + beacon.anchor.x) * depth
       ;(beacon.pool.material as THREE.MeshBasicMaterial).opacity = 0.09 * breathe * revealT
     }
 
@@ -238,6 +248,10 @@ export function createJourneyField(scene: THREE.Scene, items: GalleryItem[], acc
         .lerp(new THREE.Color(WARM), 0.35)
     }
     for (const beacon of beacons) beacon.setAccent(hex)
+  }
+
+  function setEnergy(e: number) {
+    energyGoal = THREE.MathUtils.clamp(e, 0, 1)
   }
 
   function dispose() {
@@ -263,6 +277,7 @@ export function createJourneyField(scene: THREE.Scene, items: GalleryItem[], acc
     update,
     reveal,
     setAccent,
+    setEnergy,
     dispose,
   }
 }

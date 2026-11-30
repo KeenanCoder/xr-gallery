@@ -249,6 +249,13 @@ scene.add(wisps.points)
 const sound = createSoundscape(false)
 
 let journey = createJourneyField(scene, [], initialTheme.accent)
+// Dynamic is the one mood whose room moves more: deeper breathing and a hint of speed.
+let moodEnergy = 0
+function setMoodEnergy(moodId: string) {
+  moodEnergy = moodId === 'dynamic' ? 1 : 0
+  journey.setEnergy(moodEnergy)
+  wisps.setSpeed(1 + 0.3 * moodEnergy)
+}
 
 const raycaster = new THREE.Raycaster()
 const pointer = new THREE.Vector2()
@@ -536,6 +543,7 @@ const moodModal = createMoodModal({
   fallbackFocus: () => tools?.feelBtn ?? null,
   onApply(mood) {
     moodAccent = mood.accent
+    setMoodEnergy(mood.id)
     settings.setThemeId(mood.themeId)
     pushAccent(settings.currentTheme().accent)
     localStorage.setItem(MOOD_KEY, mood.id)
@@ -601,6 +609,7 @@ if (localStorage.getItem(VISITED_KEY)) {
   const saved = moodById(localStorage.getItem(MOOD_KEY))
   if (saved) {
     moodAccent = saved.accent
+    setMoodEnergy(saved.id)
     pushAccent(settings.currentTheme().accent)
     moodLine.textContent = `“${saved.line}”`
     moodLine.style.color = saved.accent
@@ -773,6 +782,7 @@ async function buildRoom(index: number): Promise<void> {
 
   journey.dispose()
   journey = createJourneyField(scene, layout, currentAccent)
+  journey.setEnergy(moodEnergy)
   journey.reveal(reveal.active ? reveal.t : 1)
   pushAccent(settings.currentTheme().accent)
 
