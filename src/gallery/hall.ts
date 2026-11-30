@@ -223,7 +223,7 @@ const tmpAccent = new THREE.Color()
 
 /**
  * Follow the mood: lettering in a pale tint of the accent, hairlines in the accent itself, and the
- * panel in the theme's wall colour, nudged toward the accent and a shade lighter, so it reads as
+ * panel in the theme's wall colour, nudged toward the accent and darker than the wall, so the lettering stands out and it reads as
  * a board on the wall in every theme instead of a fixed grey patch.
  */
 export function tintRoomSign(sign: THREE.Mesh, accent: string, wall: THREE.Color): void {
@@ -233,7 +233,7 @@ export function tintRoomSign(sign: THREE.Mesh, accent: string, wall: THREE.Color
     const mat = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | THREE.MeshStandardMaterial | undefined
     if (!mat) return
     if (o.userData.signAccent) mat.color.copy(tmpAccent)
-    if (o.userData.signPanel) mat.color.copy(wall).lerp(tmpAccent, 0.1).offsetHSL(0, 0, 0.03)
+    if (o.userData.signPanel) mat.color.copy(wall).lerp(tmpAccent, 0.06).multiplyScalar(0.55)
   })
 }
 
