@@ -138,6 +138,11 @@ export function layoutRoom(room: Room): ArtworkConfig[] {
   return out
 }
 
+// Baselines on the 320 px sign canvas. The top line sits low enough to clear the panel's top
+// hairline, and the name high enough that its descenders clear the bottom one.
+const SIGN_TOP_Y = 116
+const SIGN_NAME_Y = 221
+
 /** Wall lettering above the back wall: "ROOM 3" over the room's name. */
 export function createRoomSign(room: Room): THREE.Mesh {
   const cw = 2048
@@ -150,19 +155,19 @@ export function createRoomSign(room: Room): THREE.Mesh {
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   if (room.name) {
-    ctx.font = '600 58px system-ui, sans-serif'
+    ctx.font = '700 58px system-ui, sans-serif'
     ctx.letterSpacing = '22px'
-    ctx.fillText(`${EXHIBITION.toUpperCase()}  ·  ROOM ${room.number}`, cw / 2, 80)
-    ctx.font = 'italic 400 120px Georgia, serif'
+    ctx.fillText(`${EXHIBITION.toUpperCase()}  ·  ROOM ${room.number}`, cw / 2, SIGN_TOP_Y)
+    ctx.font = 'italic 700 120px Georgia, serif'
     ctx.letterSpacing = '2px'
-    ctx.fillText(room.name, cw / 2, 210)
+    ctx.fillText(room.name, cw / 2, SIGN_NAME_Y)
   } else {
-    ctx.font = '600 58px system-ui, sans-serif'
+    ctx.font = '700 58px system-ui, sans-serif'
     ctx.letterSpacing = '22px'
-    ctx.fillText(EXHIBITION.toUpperCase(), cw / 2, 80)
-    ctx.font = 'italic 400 120px Georgia, serif'
+    ctx.fillText(EXHIBITION.toUpperCase(), cw / 2, SIGN_TOP_Y)
+    ctx.font = 'italic 700 120px Georgia, serif'
     ctx.letterSpacing = '2px'
-    ctx.fillText(`Room ${room.number}`, cw / 2, 210)
+    ctx.fillText(`Room ${room.number}`, cw / 2, SIGN_NAME_Y)
   }
   // Widest line, measured while its font and spacing are still set, so the panel fits the name.
   const textPx = Math.max(...measureSignLines(ctx, room))
@@ -183,8 +188,8 @@ export function createRoomSign(room: Room): THREE.Mesh {
   // own) and kept dark, so it never competes with the art below. It spans from just under the
   // picture rail (4.625 m) to under the room name; its width follows the text.
   const panelW = THREE.MathUtils.clamp((textPx / cw) * width + 0.9, 4, 8.6)
-  const panelTop = 4.56
-  const panelBottom = 3.56
+  const panelTop = 4.58
+  const panelBottom = 3.5
   const panelH = panelTop - panelBottom
   const panelY = (panelTop + panelBottom) / 2 - mesh.position.y
   const panel = new THREE.Mesh(
@@ -201,7 +206,7 @@ export function createRoomSign(room: Room): THREE.Mesh {
       new THREE.PlaneGeometry(panelW - 0.36, 0.014),
       new THREE.MeshBasicMaterial({ color: 0xf5b942, transparent: true, opacity: 0.85 }),
     )
-    line.position.set(0, panelY + edge * (panelH / 2 - 0.09), -0.004)
+    line.position.set(0, panelY + edge * (panelH / 2 - 0.08), -0.004)
     line.userData.signAccent = true
     mesh.add(line)
   }
@@ -209,10 +214,10 @@ export function createRoomSign(room: Room): THREE.Mesh {
 }
 
 function measureSignLines(ctx: CanvasRenderingContext2D, room: Room): number[] {
-  ctx.font = '600 58px system-ui, sans-serif'
+  ctx.font = '700 58px system-ui, sans-serif'
   ctx.letterSpacing = '22px'
   const top = ctx.measureText(room.name ? `${EXHIBITION.toUpperCase()}  ·  ROOM ${room.number}` : EXHIBITION.toUpperCase()).width
-  ctx.font = 'italic 400 120px Georgia, serif'
+  ctx.font = 'italic 700 120px Georgia, serif'
   ctx.letterSpacing = '2px'
   const name = ctx.measureText(room.name ?? `Room ${room.number}`).width
   return [top, name]
@@ -246,12 +251,23 @@ function getWashTexture(): THREE.CanvasTexture {
   canvas.width = size
   canvas.height = size
   const ctx = canvas.getContext('2d')!
-  const g = ctx.createRadialGradient(size / 2, size * 0.42, 0, size / 2, size * 0.42, size / 2)
-  g.addColorStop(0, 'rgba(255,255,255,1)')
-  g.addColorStop(0.45, 'rgba(255,255,255,0.45)')
-  g.addColorStop(1, 'rgba(255,255,255,0)')
-  ctx.fillStyle = g
-  ctx.fillRect(0, 0, size, size)
+  // A soft-edged rectangle, not a disc, so the light takes the shape of the frame it falls on:
+  // full in the middle, easing to nothing over the outer part of each side.
+  const img = ctx.createImageData(size, size)
+  const ease = (u: number) => {
+    const e = Math.min(u, 1 - u) / 0.5 // 0 at the edge, 1 at the centre
+    const t = Math.min(e / 0.62, 1)
+    return t * t * (3 - 2 * t)
+  }
+  for (let y = 0; y < size; y++) {
+    const ay = ease((y + 0.5) / size)
+    for (let x = 0; x < size; x++) {
+      const i = (y * size + x) * 4
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = 255
+      img.data[i + 3] = Math.round(255 * ay * ease((x + 0.5) / size))
+    }
+  }
+  ctx.putImageData(img, 0, 0)
   washTexture = new THREE.CanvasTexture(canvas)
   washTexture.userData.shared = true
   return washTexture
@@ -259,11 +275,12 @@ function getWashTexture(): THREE.CanvasTexture {
 
 /**
  * A soft pool of picture light on the wall behind each work. Real spotlights per work would
- * cost a light each; an additive gradient reads the same and costs one draw.
+ * cost a light each; an additive gradient reads the same and costs one draw. It is a rectangle
+ * sized from the work, so a tall work gets a tall pool and a wide one a wide pool.
  */
 export function createWash(config: ArtworkConfig): THREE.Mesh {
-  const w = (config.width ?? 1.2) * 1.9 + 0.6
-  const h = (config.height ?? 1.5) * 1.6 + 0.6
+  const w = (config.width ?? 1.2) + 0.3 + 1.0
+  const h = (config.height ?? 1.5) + 0.3 + 1.0
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(w, h),
     new THREE.MeshBasicMaterial({
