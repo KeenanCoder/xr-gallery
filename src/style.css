@@ -826,6 +826,8 @@ button.vr {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
     margin-top: 14px;
     padding-top: 10px;
     border-top: 1px solid rgba(31, 28, 24, 0.12);
@@ -850,6 +852,40 @@ button.vr {
     font: 500 11px/1 system-ui, 'Segoe UI', Roboto, sans-serif;
     letter-spacing: 1.5px;
     color: #8a8276;
+  }
+
+  .plaque-stepper {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  /* The way out of a work: same paper-label language as the stepper, but a word, not a glyph. */
+  .plaque-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 12px;
+    font: 500 12px/1 system-ui, 'Segoe UI', Roboto, sans-serif;
+    letter-spacing: 0.4px;
+    color: #1f1c18;
+    white-space: nowrap;
+    background: transparent;
+    border: 1px solid rgba(31, 28, 24, 0.18);
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s;
+
+    span {
+      font-size: 13px;
+      color: #7a7266;
+    }
+
+    &:hover {
+      background: rgba(31, 28, 24, 0.07);
+      border-color: var(--accent);
+    }
   }
 
   .plaque-close {
