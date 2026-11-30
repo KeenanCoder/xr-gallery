@@ -748,17 +748,17 @@ button.vr {
 }
 
 /* The wall label: paper card, like the printed labels in the physical show.
-   Every size is a base size times --s, so the whole card scales as one: 1.4 on a wide screen
-   (it was hard to read at 1), 1.2 on a phone, where the card is already full width. */
+   Every size is a base size times --s, so the whole card scales as one: 1.25 on a wide screen
+   (it was hard to read at 1), 1.05 on a phone, where the card is already full width. */
 #plaque {
   --accent: #f5b942;
-  --s: 1.4;
+  --s: 1.25;
   position: fixed;
   left: 24px;
   bottom: 72px;
   z-index: 35;
   /* The camera frames the work to the right of the card (viewFor in main.ts), so it may grow. */
-  width: clamp(340px, 34vw, 470px);
+  width: clamp(340px, 32vw, 430px);
   box-sizing: border-box;
   padding: calc(22px * var(--s)) calc(24px * var(--s)) calc(16px * var(--s));
   color: #1f1c18;
@@ -992,12 +992,12 @@ button.vr {
     width: auto;
     max-height: 46dvh;
     overflow-y: auto;
-    /* The sheet is already full width; more than 1.2 would push it up over the work. */
-    --s: 1.2;
-    padding: 18px 20px 14px;
+    /* The sheet is already full width; more than about 1.05 would push it up over the work. */
+    --s: 1.05;
+    padding: 17px 19px 13px;
 
     .plaque-title {
-      font-size: 25px;
+      font-size: 22px;
     }
   }
 
