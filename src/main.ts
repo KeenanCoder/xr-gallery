@@ -709,30 +709,22 @@ function viewFor(group: THREE.Group, item: GalleryItem): { pos: THREE.Vector3; l
   const fillH = (band / vh) * 0.92
   const shift = (top + band / 2 - vh / 2) / (vh / 2)
   let fillW = narrow ? 0.88 : 0.56
-  // On a wide screen the label sits bottom left. Frame the work in the space to its right so the
-  // two never overlap. `shiftX` is how far that space's centre sits right of the screen centre, as
-  // a share of half the width. Skipped when the space would be too thin to show a work well.
-  let shiftX = 0
+  // On a wide screen the label sits bottom left. The work stays centred on screen, and is sized to
+  // fit the band between the label and an equal margin on the right, so the two never overlap.
+  // If that band would be too thin to show a work well, the usual width is kept.
   if (!narrow && !isPresenting()) {
     const vw = window.innerWidth
-    const left = plaque.rightEdge() + 24
-    const right = vw - 24
-    if (right - left > vw * 0.4) {
-      fillW = ((right - left) / vw) * 0.92
-      shiftX = ((left + right) / 2 - vw / 2) / (vw / 2)
-    }
+    const half = vw / 2 - (plaque.rightEdge() + 24)
+    if (half > vw * 0.15) fillW = Math.min(fillW, ((2 * half) / vw) * 0.92)
   }
   // Fit the frame as well as the image.
   const fh = h + 0.3
   const fw = w + 0.3
   const distance = Math.max(fh / 2 / (t * fillH), fw / 2 / (t * camera.aspect * fillW), 1.4)
-  // Moving the look point up puts the work lower on screen, and the reverse. Likewise, moving it
-  // toward screen-left puts the work further right.
+  // Moving the look point up puts the work lower on screen, and the reverse.
   const lookY = group.position.y + shift * t * distance
-  const screenRight = new THREE.Vector3().crossVectors(n.clone().negate(), camera.up).normalize()
-  const lookX = -shiftX * t * camera.aspect * distance
-  const look = group.position.clone().setY(lookY).addScaledVector(screenRight, lookX)
-  const pos = group.position.clone().addScaledVector(n, distance).setY(lookY).addScaledVector(screenRight, lookX)
+  const look = group.position.clone().setY(lookY)
+  const pos = group.position.clone().addScaledVector(n, distance).setY(lookY)
   return { pos, look }
 }
 
