@@ -140,7 +140,11 @@ function roomExitDistance(origin: THREE.Vector3, dir: THREE.Vector3): number {
   }
   return t
 }
-const orbit = { radius: 0, pulledIn: false }
+// The wall is a soft limit: within SOFT_WALL_M of it the camera starts easing in, so the view
+// never jumps closer at the moment the wall is reached; `shown` is the distance actually used,
+// eased over time so the change is gradual both ways. It never exceeds the room.
+const SOFT_WALL_M = 1.0
+const orbit = { radius: 0, shown: 0, pulledIn: false }
 const orbitDir = new THREE.Vector3()
 
 // Gallery lighting: dim enough that the wall reads as near-black and the pictures carry the
@@ -1282,9 +1286,21 @@ renderer.setAnimationLoop(() => {
     orbit.radius = r // the visitor's zoom (restored above), or where a glide has put the camera
     orbitDir.divideScalar(r || 1)
     const room = Math.max(roomExitDistance(controls.target, orbitDir), 0.4)
-    orbit.pulledIn = r > room
+    // Soft clamp: unchanged until SOFT_WALL_M from the wall, then compressed smoothly toward it.
+    const k = Math.min(SOFT_WALL_M, room * 0.5)
+    const soft = r <= room - k ? r : room - k * Math.exp(-(r - (room - k)) / k)
+    if (!orbiting || orbit.shown === 0 || (soft >= r - 1e-4 && orbit.shown >= r - 1e-4)) {
+      // Free of the wall, or a glide or room change is moving the camera: use the distance as it is.
+      orbit.shown = soft
+    } else {
+      // Near the wall, or easing back out after it: about a quarter second either way.
+      orbit.shown += (soft - orbit.shown) * (1 - Math.exp(-delta * 5))
+    }
+    // Never further out than the visitor's own zoom, never past the wall.
+    const shown = Math.min(orbit.shown, r, room)
+    orbit.pulledIn = shown < r - 1e-4
     if (orbit.pulledIn) {
-      camera.position.copy(controls.target).addScaledVector(orbitDir, room)
+      camera.position.copy(controls.target).addScaledVector(orbitDir, shown)
       camera.lookAt(controls.target)
     }
   }
