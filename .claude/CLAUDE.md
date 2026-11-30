@@ -1,4 +1,4 @@
-# Working guidelines — xr-gallery (Keenan + Keer)
+# Working guidelines — xr-gallery
 
 EchoSphere / EchoBloom WebXR gallery for **First Light** (58 works, 10 rooms). Three.js + TypeScript + Vite,
 client-only: no backend, no API. Background is in `README.md` and `docs/`. Read them only when a task needs them.
@@ -30,15 +30,17 @@ Tests are optional and should stay light (there is no test harness yet).
 To see the landing screen again: use incognito, or clear the `echosphere:*` localStorage keys.
 
 ## How we communicate (fewer prompts)
-**Keer:**
+**Claude:**
 - For a change touching more than one file, give a 3–5 line plan and then act. Smaller fixes: just do them.
 - Batch questions into one ask. Don't ask what the code or these notes already answer.
-- Cite `file:line`. Keep replies short: what changed, what was verified, what's left.
+- After every change, give a brief list of what changed (file + one line each), then what was verified and what's left.
+- Cite `file:line`.
 
-**Keenan:**
+**You:**
 - Give tasks as *where + what's wrong + what you want* (e.g. "Room 3, phone: label covers the art, should sit lower").
 - Say "go" to skip the plan step.
 
 ## Change log
-After each PR is opened (and again when it's merged), add an entry to `.claude/keenan-changelog.md`.
-Only Keenan's changes go there. Don't open the file otherwise.
+`.claude/keenan-changelog.md` has a **timeline** of major code changes (date, commit, branch, files), so we can trace
+when code changed, plus one entry per PR. Update it after each commit with a major change and each PR (opened or merged).
+Don't open the file otherwise.
