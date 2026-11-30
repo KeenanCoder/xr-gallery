@@ -273,6 +273,10 @@ function pushAccent(themeAccent: string) {
   journey.setAccent(accent)
   plaque.setAccent(accent)
   if (roomSign) tintRoomSign(roomSign, accent, wallMat.color)
+  // The picture rail along the top of the walls carries the mood as a fine line of colour, like
+  // the title panel's hairlines. Only its glow changes; the rail itself is unchanged.
+  hangerMat.emissive.set(accent)
+  hangerMat.emissiveIntensity = 0.5
   const tint = new THREE.Color(accent)
   for (const laser of laserMats) laser.color.copy(tint)
 }
