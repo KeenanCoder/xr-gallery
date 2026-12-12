@@ -6,8 +6,8 @@ language as the hardware.
 
 ## Content — First Light
 
-The gallery is the EchoBloom exhibition hall for **First Light** (launches 1 Dec 2026): 58 works in
-10 rooms, from Booklet v10. Edit `src/data/first-light.json` to change titles, credits or room
+The gallery is the EchoBloom exhibition hall for **First Light** (launches 1 Dec 2026): the works and
+10 rooms in `src/data/first-light.json`, whose `booklet` field names the catalog version. Edit it to change titles, credits or room
 assignments; images live in `public/art/first-light/` named by work number (`018.jpg`). Wall layout
 is computed per room in `src/gallery/hall.ts`. Links: `#room-3` opens a room, `#work-18` a work.
 
