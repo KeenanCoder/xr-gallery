@@ -4,7 +4,7 @@ import { GALLERY, type ArtworkConfig } from './artwork.ts'
 import { preparedThumbUrl } from './textureCache.ts'
 
 /**
- * The First Light exhibition hall: 58 works in 10 rooms (Booklet v10, 13 Nov 2026).
+ * The First Light exhibition hall: the works and rooms in src/data/first-light.json.
  * One room is built at a time, so a phone only ever holds one room's textures.
  */
 

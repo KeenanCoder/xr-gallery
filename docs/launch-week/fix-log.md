@@ -7,7 +7,7 @@ tap, arrow keys, Esc, room links, work links, LIST and TOUR, checked against
 `src/data/first-light.json`. Its logs are in this folder (`pass-<date>.txt`) and live screenshots
 are in `images/`.
 
-**Days not checked:** there are no checks for Dec 1–4. This log starts on Dec 5, the first day the
+**Days not checked:** Dec 1–4 and Dec 6–11. This log starts on Dec 5, the first day the
 live site was checked.
 
 ## 5 December 2026
@@ -55,3 +55,61 @@ live site was checked.
   file. Only the three changes named in the Week 9 assignment are applied.
 - **Real phones:** the phone checks here ran in emulated Chromium at phone size. A pass on a real
   phone is still to be done.
+
+## 6–11 December 2026
+
+Not checked. There are no pass logs for these days.
+
+## 12 December 2026
+
+**Found**
+
+1. **The page description still said "58 works".** The JavaScript bundle was clean, but the
+   description in `index.html` (what search engines and link previews show) was typed by hand. The
+   sweep found the same hand-typed count in `README.md` and a comment in `src/gallery/hall.ts`.
+2. **The hall has 58 works, and catalog v21 lists 60.** `src/data/first-light.json` has 58 works,
+   and the live LIST shows 58. Writing "60 works" in the description would be wrong until the two
+   missing works, with their images, are added from catalog v21.
+
+**Fixed (branch `fix/week10-stale-count`)**
+
+1. **The count is no longer typed by hand.** `index.html` says `%WORK_COUNT% works`, and
+   `vite.config.js` fills it in at build time with the number of works in `first-light.json`. Today
+   that is 58. Once the two works from v21 are added, it becomes 60 with no other edit.
+2. **`npm run pass` now checks the description.** The page description must give the catalog's
+   work count, so a stale count fails the pass.
+3. **The README and the `hall.ts` comment** point to the data file instead of naming a count.
+
+**Verified**
+
+- **The build:** `dist/index.html` says "58 works", with no `%WORK_COUNT%` left. There is no other
+  "58 works" in `dist/`. `public/artwork/manifest.json` says `"count": 58`, which is correct for
+  the 58 images in the hall.
+- **`npm run pass` against the local build: PASS** at both sizes, including the new description
+  check.
+- **`npm run pass` on the live site: PASS** at both sizes, including the new description check. The
+  live site matches the 58-work data. Log: `pass-2026-12-12.txt`.
+
+**Catalog v21 check** (full report: `catalog-v21-check.md`)
+
+- **Found:** the gallery data was still Booklet v10. Against v21:
+  - 24 English titles and 24 Korean titles differ.
+  - All 58 credits differ.
+  - 5 works are in the wrong room, and Room 6 has its old name.
+  - #102 and #103 are missing.
+- **Fixed in the data:**
+  - Titles, Korean titles, credits and rooms match v21 for all 58 works.
+  - Room 6 is "Skies & Light".
+  - `booklet` names v21, so the pass logs now say v21.
+- **`npm run pass` change:** with four works in Room 4, the last one is just off a phone screen, so the
+  tap check now taps the last Room 4 work that is on screen.
+- **Checks on a local build of the v21 data:**
+  - `npm run walk`: **PASS.** 10 rooms at both sizes, 0 blank works.
+  - `npm run pass`: **PASS** at both sizes.
+
+**Still open**
+
+- **#102 and #103 need their image files.** Once they are added, the live description says "60 works"
+  with no other change.
+- **Open questions:** whether any retitled work has a new image, and v21's two conflicting room-count
+  lines. See `catalog-v21-check.md`.

@@ -10,7 +10,7 @@
  *   tap          tapping a work on the wall opens its label
  *   LIST         opens with every work, a row opens that work, Esc closes the panel
  *   TOUR         starts the tour and opens a label; TOUR again ends it
- * plus no console errors and no failed requests. Every line is written to a dated log.
+ * plus the page description's work count, no console errors and no failed requests. Every line is written to a dated log.
  *
  *   npm run pass                         the live site (https://ipmdgit.github.io/xr-gallery/)
  *   npm run pass -- --url <address>      any running or deployed gallery
@@ -81,6 +81,10 @@ async function pass(browser, size) {
   check(s, 'gallery loads', await ok(() => window.__es && window.__es.groupCount() > 0, null, 90000))
   await page.waitForTimeout(8000) // the opening reveal moves the camera
 
+  // The page description (search results, link previews) gives the catalog's work count.
+  const description = await page.evaluate(() => document.querySelector('meta[name="description"]')?.getAttribute('content') ?? '')
+  check(s, `page description says "${works.length} works"`, description.includes(`${works.length} works`), description)
+
   // Room links, every room, against the catalog names.
   for (const r of rooms) {
     await page.evaluate((n) => (location.hash = `#room-${n}`), r.number)
@@ -125,15 +129,24 @@ async function pass(browser, size) {
   // Tap a work on the wall.
   await page.evaluate(() => window.scrollTo(0, 0))
   await settle()
-  const target = r4[r4.length - 1]
-  // Wait for the glide back from the label to finish: tap only once the work holds still on screen.
-  let pos = null
+  // Wait for the glide back from the label to finish, then tap the last Room 4 work that is on
+  // screen (on a phone the wall is wider than the screen, so the last work can be just off the edge).
+  const onScreen = () =>
+    page.evaluate((ids) => {
+      const w = window.innerWidth
+      const h = window.innerHeight
+      return ids.map((id) => ({ id, p: window.__es.artScreenPos(id) })).filter(({ p }) => p && p.x > 20 && p.x < w - 20 && p.y > 20 && p.y < h - 20)
+    }, r4.map((w) => w.id))
+  let seen = []
   for (let i = 0; i < 40; i++) {
-    const next = await page.evaluate((id) => window.__es.artScreenPos(id), target.id)
-    if (pos && next && Math.hypot(next.x - pos.x, next.y - pos.y) < 1) break
-    pos = next
+    const next = await onScreen()
+    const still = next.length && next.length === seen.length && next.every((n, j) => n.id === seen[j].id && Math.hypot(n.p.x - seen[j].p.x, n.p.y - seen[j].p.y) < 1)
+    seen = next
+    if (still) break
     await page.waitForTimeout(300)
   }
+  const target = r4.find((w) => w.id === seen[seen.length - 1]?.id) ?? r4[r4.length - 1]
+  const pos = seen[seen.length - 1]?.p ?? null
   if (pos) {
     if (size.hasTouch) await page.touchscreen.tap(pos.x, pos.y)
     else await page.mouse.click(pos.x, pos.y)
