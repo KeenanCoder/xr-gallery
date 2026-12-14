@@ -605,9 +605,9 @@ button.vr {
     white-space: nowrap;
   }
 
-  /* The ENTER VR button takes the bottom right corner, so the hint sits above it
-     and the footer wraps in the space to its left. On a phone with no ENTER VR button,
-     the 150 px to the footer's right stays empty. That is accepted for now. */
+  /* The ENTER VR button takes the bottom right corner, so the hint sits above it.
+     The footer is centred under the hint; only when the button is there does it move
+     left and wrap in the space beside it. */
   #hint {
     bottom: 76px;
     max-width: calc(100vw - 32px);
@@ -627,12 +627,19 @@ button.vr {
 
   #footer {
     left: 16px;
-    right: 150px;
+    right: 16px;
     transform: none;
     font-size: 9px;
     line-height: 1.5;
-    letter-spacing: 1.5px;
+    letter-spacing: 1px;
+    text-align: center;
     white-space: normal;
+  }
+
+  /* createVRButton() only adds the button on a device that can enter VR. */
+  body:has(> button.vr) #footer {
+    right: 150px;
+    text-align: left;
   }
 }
 
