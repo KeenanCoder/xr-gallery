@@ -35,14 +35,33 @@ const roomName = (r) => r.name ?? `Room ${r.number}`
 
 const lines = []
 let failures = 0
+// Set when a wait timed out while the page had stopped drawing: the machine stalled (sleep, power
+// saving, a busy CPU), so that failure says nothing about the gallery. check() adds it to the line.
+let stallNote = ''
+let stalls = 0
 const say = (s) => {
   lines.push(s)
   console.log(s)
 }
 const check = (size, name, ok, detail = '') => {
   if (!ok) failures++
-  say(`  ${ok ? 'PASS' : 'FAIL'}  ${size.padEnd(7)}  ${name}${detail ? `  (${detail})` : ''}`)
+  const note = !ok && stallNote ? `  [${stallNote}]` : ''
+  stallNote = ''
+  say(`  ${ok ? 'PASS' : 'FAIL'}  ${size.padEnd(7)}  ${name}${detail ? `  (${detail})` : ''}${note}`)
 }
+
+/** Whether the page still draws frames: three animation frames within 5 s. */
+const drawing = (page) =>
+  Promise.race([
+    page
+      .evaluate(() => new Promise((done) => {
+        let n = 0
+        const f = () => (++n >= 3 ? done(true) : requestAnimationFrame(f))
+        requestAnimationFrame(f)
+      }))
+      .catch(() => false),
+    new Promise((done) => setTimeout(() => done(false), 5000)),
+  ])
 
 const SIZES = [
   { name: 'desktop', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
@@ -59,11 +78,18 @@ async function pass(browser, size) {
   await page.addInitScript(() => localStorage.setItem('echosphere:visited', '1'))
 
   const s = size.name
-  const ok = (fn, arg, ms = 15000) =>
-    page.waitForFunction(fn, arg, { timeout: ms, polling: 100 }).then(
+  const ok = async (fn, arg, ms = 15000) => {
+    stallNote = ''
+    const met = await page.waitForFunction(fn, arg, { timeout: ms, polling: 100 }).then(
       () => true,
       () => false,
     )
+    if (!met && !(await drawing(page))) {
+      stalls++
+      stallNote = 'the page had stopped drawing: likely the machine stalled, not the gallery'
+    }
+    return met
+  }
   const state = () =>
     page.evaluate(() => ({
       hash: location.hash,
@@ -75,7 +101,8 @@ async function pass(browser, size) {
     ok((name) => document.querySelector('.room-name')?.textContent === name && !document.getElementById('room-fade')?.classList.contains('on'), roomName(r))
   const labelShows = (title) =>
     ok((t) => document.getElementById('plaque')?.classList.contains('open') && document.querySelector('.plaque-title')?.textContent === t, title)
-  const settle = () => page.waitForTimeout(2500)
+  // Long enough for the slowest room change (Sad: 1.5 s out + 1.7 s in) to finish.
+  const settle = () => page.waitForTimeout(4000)
 
   await page.goto(`${url}#room-1`)
   check(s, 'gallery loads', await ok(() => window.__es && window.__es.groupCount() > 0, null, 90000))
@@ -188,16 +215,22 @@ say(`Site: ${url}`)
 say(`Catalog: ${catalog.booklet ?? ''}, ${rooms.length} rooms, ${works.length} works`)
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 try {
+  // Each size runs on its own, so a stop at desktop size still leaves the phone result.
   for (const size of SIZES) {
     say(`\n${size.name} ${size.viewport.width}x${size.viewport.height}`)
-    await pass(browser, size)
+    try {
+      await pass(browser, size)
+    } catch (error) {
+      failures++
+      const note = stallNote ? `  [${stallNote}]` : ''
+      stallNote = ''
+      say(`  FAIL  ${size.name.padEnd(7)}  the pass stopped: ${error.message.split('\n')[0]}${note}`)
+    }
   }
-} catch (error) {
-  failures++
-  say(`  FAIL  the pass stopped: ${error.message}`)
 } finally {
   await browser.close()
 }
+if (stalls) say(`\nNOTE  the page stopped drawing ${stalls} time(s). Plug in the machine, close other programs and run the pass again before trusting those failures.`)
 say(`\n${failures ? `FAIL, ${failures} check(s)` : 'PASS'}`)
 mkdirSync(dirname(log), { recursive: true })
 writeFileSync(log, lines.join('\n') + '\n')
