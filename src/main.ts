@@ -868,6 +868,17 @@ function runDolly(to: THREE.Vector3, ms: number, ease: (t: number) => number): P
     dolly.ease = ease
     dolly.done = resolve
     dolly.active = true
+    // The render loop normally ends the move. If frames stop (a hidden tab, a stalled GPU), end it
+    // on the clock instead, so the room change, and anything waiting for it, always finishes.
+    setTimeout(() => {
+      if (!dolly.active || dolly.done !== resolve) return
+      if (!isPresenting()) {
+        camera.position.copy(dolly.to)
+        camera.lookAt(controls.target)
+      }
+      dolly.active = false
+      resolve()
+    }, ms + 500)
   })
 }
 
@@ -1000,6 +1011,15 @@ async function goToRoom(index: number, workId?: string): Promise<void> {
   next?.()
 }
 
+/** One room on (or back) from where the visitor is, or will be once a room change ends. */
+function stepRoom(step: number) {
+  if (transitioning) {
+    afterTransition = () => stepRoom(step)
+    return
+  }
+  void goToRoom(currentRoom + step)
+}
+
 /** Show a work's label and, with `fly`, glide the camera to it. Crosses rooms if it has to. */
 function showWork(item: ArtworkConfig, fly = true) {
   // Mid-transition the camera belongs to the room change, so the pick waits for it to end.
@@ -1124,11 +1144,11 @@ roomBar.append(roomPrev, roomInfo, roomNext)
 document.body.appendChild(roomBar)
 roomPrev.addEventListener('click', () => {
   if (tour.active) endTour()
-  void goToRoom(currentRoom - 1)
+  stepRoom(-1)
 })
 roomNext.addEventListener('click', () => {
   if (tour.active) endTour()
-  void goToRoom(currentRoom + 1)
+  stepRoom(1)
 })
 
 function updateRoomBar() {
@@ -1218,7 +1238,7 @@ window.addEventListener('keydown', (e) => {
   e.preventDefault()
   const step = e.key === 'ArrowRight' ? 1 : -1
   if (activeWorkId) stepWork(step)
-  else void goToRoom(currentRoom + step)
+  else stepRoom(step)
 })
 
 const startAt = readHash()
