@@ -937,9 +937,18 @@ async function buildRoom(index: number): Promise<void> {
   prefetchRoom(ROOMS[index - 1])
 }
 
+// A room change owns the camera until it ends. A link, Back press or pick that arrives meanwhile
+// waits here and runs when it ends; only the latest one is kept, so the hall ends where the
+// visitor last asked (and the address bar matches what is on screen).
+let afterTransition: (() => void) | null = null
+
 /** Move to another room. With `workId`, arrive already looking at that work. */
 async function goToRoom(index: number, workId?: string): Promise<void> {
-  if (index < 0 || index >= ROOMS.length || transitioning) return
+  if (index < 0 || index >= ROOMS.length) return
+  if (transitioning) {
+    afterTransition = () => void goToRoom(index, workId)
+    return
+  }
   if (index === currentRoom) {
     if (workId) showWork(itemById.get(workId)!, true)
     return
@@ -986,12 +995,18 @@ async function goToRoom(index: number, workId?: string): Promise<void> {
     if (item && group) startFocus(group, item)
   }
   transitioning = false
+  const next = afterTransition
+  afterTransition = null
+  next?.()
 }
 
 /** Show a work's label and, with `fly`, glide the camera to it. Crosses rooms if it has to. */
 function showWork(item: ArtworkConfig, fly = true) {
-  // Mid-transition the camera belongs to the room change, so picks are ignored, as room clicks are.
-  if (transitioning) return
+  // Mid-transition the camera belongs to the room change, so the pick waits for it to end.
+  if (transitioning) {
+    afterTransition = () => showWork(item, fly)
+    return
+  }
   const room = ROOMS.findIndex((r) => r.number === item.room)
   if (room !== currentRoom) {
     void goToRoom(room, item.id)
