@@ -113,3 +113,22 @@ Not checked. There are no pass logs for these days.
   with no other change.
 - **Open questions:** whether any retitled work has a new image, and v21's two conflicting room-count
   lines. See `catalog-v21-check.md`.
+
+## 13 December 2026
+
+**Fixed (branch `polish/phone-footer`)**
+
+1. **Phone footer credit** (found 5 Dec, item 4). On a phone it kept 150 px free on the right for the
+   ENTER VR button even when there was no button, so the credit wrapped onto 2 to 4 left-aligned lines
+   under the centred hint. It is now centred across the screen, on 2 lines at 390, 360 and 320 px.
+   When the ENTER VR button is there (`body:has(> button.vr)`), the footer keeps its old place beside it.
+   Desktop is unchanged: the rule is inside the phone media query.
+
+| Width | Before | After, no VR button | After, with VR button |
+|---|---|---|---|
+| 390 px | 2 lines, left | 2 lines, centred | 2 lines, left of the button |
+| 360 px | 3 lines, left | 2 lines, centred | 3 lines, left of the button |
+| 320 px | 4 lines, left | 2 lines, centred | 3 lines, left of the button |
+
+Measured in headless Chromium at phone size with touch. No overlap with the hint or the mood line at
+any width. Before: `images/footer-before-320.png`. After: `images/footer-after-320.png`.
