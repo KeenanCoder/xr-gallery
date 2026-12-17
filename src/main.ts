@@ -37,6 +37,8 @@ import { createJourneyField } from './gallery/journey.ts'
 
 const MOOD_KEY = 'echosphere:mood'
 const VISITED_KEY = 'echosphere:visited'
+// The mood that paces a room change (see WALK_PACE). Declared up here: a saved mood sets it on load.
+let walkMood: string | null = null
 
 // Every work in the hall, in walking order. Each room is laid out once up front; only the
 // current room is ever built in the scene.
@@ -602,6 +604,7 @@ const moodModal = createMoodModal({
   onApply(mood) {
     moodAccent = mood.accent
     setMoodMotion(mood)
+    walkMood = mood.robotM
     settings.setThemeId(mood.themeId)
     pushAccent(settings.currentTheme().accent)
     localStorage.setItem(MOOD_KEY, mood.id)
@@ -668,6 +671,7 @@ if (localStorage.getItem(VISITED_KEY)) {
   if (saved) {
     moodAccent = saved.accent
     setMoodMotion(saved)
+    walkMood = saved.robotM
     pushAccent(settings.currentTheme().accent)
     moodLine.textContent = `“${saved.line}”`
     moodLine.style.color = saved.accent
@@ -819,6 +823,91 @@ document.body.appendChild(fadeEl)
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
+// Changing rooms reads as walking through a doorway: drift forward as the screen dims, then
+// arrive a step inside the new room and settle back to its home view as it brightens.
+// The fade lengths are written to #room-fade's CSS variable, so the fade and the drift agree.
+// The walk takes the visitor's mood's time: Sad lingers with a short, heavy step, Calm is unhurried,
+// Warm (and no mood yet) is the middle pace, Dynamic is quick with a longer stride.
+interface WalkPace {
+  outMs: number
+  inMs: number
+  stepOut: number
+  stepIn: number
+}
+const MIDDLE_PACE: WalkPace = { outMs: 1000, inMs: 1200, stepOut: 1.5, stepIn: 1.2 }
+const WALK_PACE: Record<string, WalkPace> = {
+  warm: MIDDLE_PACE,
+  sad: { outMs: 1500, inMs: 1700, stepOut: 1.0, stepIn: 0.8 },
+  calm: { outMs: 1300, inMs: 1500, stepOut: 1.3, stepIn: 1.0 },
+  dynamic: { outMs: 650, inMs: 800, stepOut: 1.8, stepIn: 1.4 },
+}
+const walkPace = (): WalkPace => (walkMood && WALK_PACE[walkMood]) || MIDDLE_PACE
+// Leaving starts gently and ends gently: a patient step, not a lurch.
+const easeInOut = (t: number) => (1 - Math.cos(Math.PI * t)) / 2
+const easeOut = (t: number) => 1 - (1 - t) ** 3
+const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+// A timed camera move, stepped by the render loop. Unlike the focus lerp it runs on the clock,
+// so the drift keeps pace with the CSS fade at any frame rate. The look point stays put.
+const dolly = {
+  active: false,
+  start: 0,
+  ms: 1,
+  from: new THREE.Vector3(),
+  to: new THREE.Vector3(),
+  ease: easeInOut,
+  done: () => {},
+}
+
+function runDolly(to: THREE.Vector3, ms: number, ease: (t: number) => number): Promise<void> {
+  return new Promise((resolve) => {
+    dolly.from.copy(camera.position)
+    dolly.to.copy(to)
+    dolly.start = performance.now()
+    dolly.ms = ms
+    dolly.ease = ease
+    dolly.done = resolve
+    dolly.active = true
+    // The render loop normally ends the move. If frames stop (a hidden tab, a stalled GPU), end it
+    // on the clock instead, so the room change, and anything waiting for it, always finishes.
+    setTimeout(() => {
+      if (!dolly.active || dolly.done !== resolve) return
+      if (!isPresenting()) {
+        camera.position.copy(dolly.to)
+        camera.lookAt(controls.target)
+      }
+      dolly.active = false
+      resolve()
+    }, ms + 500)
+  })
+}
+
+function stepDolly(now: number) {
+  if (!dolly.active) return
+  const t = Math.min((now - dolly.start) / dolly.ms, 1)
+  // Entering VR mid-move hands the camera to the headset, so stop moving it.
+  if (!isPresenting()) {
+    camera.position.lerpVectors(dolly.from, dolly.to, dolly.ease(t))
+    camera.lookAt(controls.target)
+  }
+  if (t >= 1 || isPresenting()) {
+    dolly.active = false
+    dolly.done()
+  }
+}
+
+/** A point `metres` from `from` towards `look`, but never more than halfway, so it can't pass what it looks at. */
+function stepToward(from: THREE.Vector3, look: THREE.Vector3, metres: number): THREE.Vector3 {
+  const ahead = look.clone().sub(from)
+  const step = Math.min(metres, ahead.length() / 2)
+  return from.clone().addScaledVector(ahead.normalize(), step)
+}
+
+function setFade(on: boolean, ms: number) {
+  fadeEl.style.setProperty('--room-fade-ms', `${ms}ms`)
+  fadeEl.classList.toggle('on', on)
+}
+
 async function buildRoom(index: number): Promise<void> {
   const layout = roomLayouts[index]
   const groups = await Promise.all(layout.map((cfg) => createArtwork(cfg)))
@@ -859,9 +948,18 @@ async function buildRoom(index: number): Promise<void> {
   prefetchRoom(ROOMS[index - 1])
 }
 
+// A room change owns the camera until it ends. A link, Back press or pick that arrives meanwhile
+// waits here and runs when it ends; only the latest one is kept, so the hall ends where the
+// visitor last asked (and the address bar matches what is on screen).
+let afterTransition: (() => void) | null = null
+
 /** Move to another room. With `workId`, arrive already looking at that work. */
 async function goToRoom(index: number, workId?: string): Promise<void> {
-  if (index < 0 || index >= ROOMS.length || transitioning) return
+  if (index < 0 || index >= ROOMS.length) return
+  if (transitioning) {
+    afterTransition = () => void goToRoom(index, workId)
+    return
+  }
   if (index === currentRoom) {
     if (workId) showWork(itemById.get(workId)!, true)
     return
@@ -869,31 +967,66 @@ async function goToRoom(index: number, workId?: string): Promise<void> {
   transitioning = true
   infoCard.hide()
   plaque.hide()
-  fadeEl.classList.add('on')
-  await wait(380)
+  // A glide still running would fight the drift.
+  focus.active = false
+  // In VR the headset is the camera, and reduced motion asks for none: both keep only the fade.
+  const walk = !isPresenting() && !prefersReducedMotion()
+  const pace = walkPace()
+  setFade(true, pace.outMs)
+  // Wait for the fade as well as the drift, so the swap is never seen even if frames stall.
+  await Promise.all([
+    wait(pace.outMs),
+    walk ? runDolly(stepToward(camera.position, controls.target, pace.stepOut), pace.outMs, easeInOut) : null,
+  ])
   await buildRoom(index)
   focus.active = false
   const item = workId ? itemById.get(workId) : undefined
   const group = item ? artworkGroups.get(item.id) : undefined
-  if (item && group) {
+  if (item && group && !walk) {
     const v = viewFor(group, item)
     camera.position.copy(v.pos)
     controls.target.copy(v.look)
-    showWork(item, false)
   } else {
-    camera.position.copy(homePos)
+    // Arrive a step inside the room; the drift below settles back to the home view.
+    camera.position.copy(walk ? stepToward(homePos, homeLook, pace.stepIn) : homePos)
     controls.target.copy(homeLook)
+  }
+  if (item && group) {
+    labelWork(item, group)
+  } else {
     activeWorkId = null
     tools.setActiveItem(null)
     setHash(`room-${ROOMS[index].number}`)
   }
   controls.update()
-  fadeEl.classList.remove('on')
+  setFade(false, pace.inMs)
+  if (walk) {
+    await runDolly(homePos, pace.inMs, easeOut)
+    // Settled in the room, now fly to the work. The label and hash were set on arrival.
+    if (item && group) startFocus(group, item)
+  }
   transitioning = false
+  const next = afterTransition
+  afterTransition = null
+  next?.()
+}
+
+/** One room on (or back) from where the visitor is, or will be once a room change ends. */
+function stepRoom(step: number) {
+  if (transitioning) {
+    afterTransition = () => stepRoom(step)
+    return
+  }
+  void goToRoom(currentRoom + step)
 }
 
 /** Show a work's label and, with `fly`, glide the camera to it. Crosses rooms if it has to. */
 function showWork(item: ArtworkConfig, fly = true) {
+  // Mid-transition the camera belongs to the room change, so the pick waits for it to end.
+  if (transitioning) {
+    afterTransition = () => showWork(item, fly)
+    return
+  }
   const room = ROOMS.findIndex((r) => r.number === item.room)
   if (room !== currentRoom) {
     void goToRoom(room, item.id)
@@ -902,6 +1035,11 @@ function showWork(item: ArtworkConfig, fly = true) {
   const group = artworkGroups.get(item.id)
   if (!group) return
   if (fly) startFocus(group, item)
+  labelWork(item, group)
+}
+
+/** Show a work's label and mark it as the current one, without moving the camera. */
+function labelWork(item: ArtworkConfig, group: THREE.Group) {
   if (isPresenting()) {
     infoCard.show(item, readingSpot(group.position))
   } else {
@@ -1006,11 +1144,11 @@ roomBar.append(roomPrev, roomInfo, roomNext)
 document.body.appendChild(roomBar)
 roomPrev.addEventListener('click', () => {
   if (tour.active) endTour()
-  void goToRoom(currentRoom - 1)
+  stepRoom(-1)
 })
 roomNext.addEventListener('click', () => {
   if (tour.active) endTour()
-  void goToRoom(currentRoom + 1)
+  stepRoom(1)
 })
 
 function updateRoomBar() {
@@ -1100,7 +1238,7 @@ window.addEventListener('keydown', (e) => {
   e.preventDefault()
   const step = e.key === 'ArrowRight' ? 1 : -1
   if (activeWorkId) stepWork(step)
-  else void goToRoom(currentRoom + step)
+  else stepRoom(step)
 })
 
 const startAt = readHash()
@@ -1333,7 +1471,9 @@ renderer.setAnimationLoop(() => {
 
   updateGlows(artworkGroups.values(), hovered)
 
-  if (focus.active) {
+  stepDolly(performance.now())
+  // A room change's drift owns the camera until it ends; a glide asked for meanwhile waits.
+  if (focus.active && !dolly.active) {
     camera.position.lerp(focus.pos, 0.06)
     controls.target.lerp(focus.look, 0.06)
     // controls.update() is skipped during a glide, so turn here or the view snaps when it ends.
@@ -1355,13 +1495,13 @@ renderer.setAnimationLoop(() => {
 
   // In a headset the visitor's own head is the camera, so only the desktop and phone view is held.
   const inXR = (renderer.xr as unknown as { isPresenting: boolean }).isPresenting
-  const orbiting = controls.enabled && !focus.active && !inXR
+  const orbiting = controls.enabled && !focus.active && !dolly.active && !inXR
   // Undo last frame's pull-in before OrbitControls reads the camera, so it keeps the visitor's zoom.
   if (orbiting && orbit.pulledIn) {
     orbitDir.subVectors(camera.position, controls.target).normalize()
     camera.position.copy(controls.target).addScaledVector(orbitDir, orbit.radius)
   }
-  if (controls.enabled && !focus.active) controls.update()
+  if (controls.enabled && !focus.active && !dolly.active) controls.update()
   if (!inXR) {
     clampToRoom(controls.target)
     orbitDir.subVectors(camera.position, controls.target)
