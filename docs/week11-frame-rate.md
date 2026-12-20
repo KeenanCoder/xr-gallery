@@ -39,12 +39,40 @@ largest difference anywhere was 1 step of 255.
 
 ## Phone
 
-To be filled in from the live site: Room 8, about 10 s standing, then 10 s viewing one work.
+### Galaxy A17, Chrome, before publishing
 
-| Phone | Walls | Standing | Viewing a picture |
-|---|---|---|---|
-| Galaxy A17, Chrome | before (`?fps&walls=lit`) | | |
-| Galaxy A17, Chrome | after (`?fps`) | | |
+Both builds served from the laptop over Wi-Fi (`npm run preview -- --host`) and opened on the phone
+with `?fps`. *Old* is `dev` at 61255f4, unchanged; *new* is this branch. In each room about 10 s
+standing, then about 10 s with a work open. Median fps per room, as the recorder shows it. Room 10 was
+not read: its row runs off the bottom of the phone's screen.
+
+| Room | Standing, old | Standing, new | Change | Viewing, old | Viewing, new | Change |
+|---|---|---|---|---|---|---|
+| 1 | 54 | 63 | +9 | 46 | 60 | +14 |
+| 2 | 51 | 61 | +10 | 45 | 52 | +7 |
+| 3 | 52 | 62 | +10 | 44 | 52 | +8 |
+| 4 | 53 | 59 | +6 | 45 | 52 | +7 |
+| 5 | 55 | 61 | +6 | 43 | 54 | +11 |
+| 6 | 52 | 61 | +9 | 47 | 53 | +6 |
+| 7 | 52 | 62 | +10 | 46 | 50 | +4 |
+| 8 | 55 | 61 | +6 | 46 | 51 | +5 |
+| 9 | 56 | 60 | +4 | 45 | 52 | +7 |
+| **Median of rooms** | **53** | **61** | **+8** | **45** | **52** | **+7** |
+
+- **Viewing a work**, the case this change was for: faster in all nine rooms, 45 to 52 fps (+16%).
+- **Standing**: faster in all nine rooms, 53 to 61 fps (+15%). The new walls sit at about 60, which
+  looks like the screen's 60 Hz limit, so the real gain standing may be larger.
+- **Room 1 standing, old**, first read 86: the only reading above 60 in either run, most likely the
+  phone briefly running its screen faster than 60 Hz. Read again, it was 54, which is the value used.
+
+### Galaxy A17, Chrome, live site
+
+To be read once this is published, Room 8, the same way.
+
+| Walls | Standing | Viewing a picture |
+|---|---|---|
+| before (`?fps&walls=lit`) | | |
+| after (`?fps`) | | |
 
 ## Checks
 
