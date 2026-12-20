@@ -84,6 +84,28 @@ On a local build of this branch:
 - Run one at a time. With another software-rendered check running beside it, the walk can report "did
   not fly in" in rooms 7 and 8, because it waits a fixed 3 s. The old walls do the same.
 
+## VR emulator
+
+iwer 2.8.0 (the runtime behind Immersive Web Emulator) as a Meta Quest 3, in headless Chromium,
+scripted, on the built site, Room 8. Each run was done with the new walls and with `?walls=lit`, in
+the midnight and ivory themes.
+
+| Check | New walls | Old walls |
+|---|---|---|
+| ENTER VR starts a session | pass | pass |
+| Trigger aimed at the back wall opens the work's card | pass | pass |
+| EXIT VR ends the session | pass | pass |
+| VR can be entered again | pass | pass |
+| The headset's own exit ends the session | pass | pass |
+| No page or console errors | pass | pass |
+
+24 of 24 checks pass. Headset views, new walls against old: looking ahead, after stepping 0.5 m
+sideways (the walls are taken again), turned 90 degrees, and after leaving and entering again. They
+differ on average by about 1 step of 255 (up to 4.8 after re-entering), from the drifting dust and
+floor sparkle. The walls match by eye in every view. With the card open the frames differ more,
+because the card was caught at a different point of its fade-in.
+
 ## Not tested
 
-A real VR headset. In VR both eyes share one picture of each wall, so the sheen is the same in both.
+A real VR headset, or the frame rate in one. In VR both eyes share one picture of each wall, so the
+sheen is the same in both.
