@@ -100,6 +100,22 @@ export function setArtBrightness(v: number): void {
 
 const FRAME = 0.07
 const MAT = 0.045
+/** How far a frame reaches past its image on each side, in metres. */
+export const FRAME_BORDER = FRAME + MAT
+/** Width of the cut edge of the mat around the image, in metres. */
+const MAT_EDGE = 0.012
+
+/** A flat border `edge` wide around a w x h opening, so nothing is drawn behind the image. */
+function ringGeometry(w: number, h: number, edge: number): THREE.ShapeGeometry {
+  const rect = (path: THREE.Path, x: number, y: number) =>
+    path.moveTo(-x, -y).lineTo(x, -y).lineTo(x, y).lineTo(-x, y).closePath()
+  const shape = new THREE.Shape()
+  rect(shape, w / 2 + edge, h / 2 + edge)
+  const hole = new THREE.Path()
+  rect(hole, w / 2, h / 2)
+  shape.holes.push(hole)
+  return new THREE.ShapeGeometry(shape)
+}
 
 export async function createArtwork(config: ArtworkConfig): Promise<THREE.Group> {
   const w = config.width ?? 1.2
@@ -128,6 +144,15 @@ export async function createArtwork(config: ArtworkConfig): Promise<THREE.Group>
   mat.position.z = 0.012
   mat.userData = { artwork: true, config }
 
+  // The mat's cut edge: a thin darker line around the image, so the mat reads as card with an
+  // opening in it, not a white border.
+  const matEdge = new THREE.Mesh(
+    ringGeometry(w, h, MAT_EDGE),
+    new THREE.MeshStandardMaterial({ color: 0x7d7566, roughness: 0.95 }),
+  )
+  matEdge.position.z = 0.014
+  matEdge.userData = { artwork: true, config }
+
   const artMat = new THREE.MeshBasicMaterial({ map: texture, toneMapped: false, fog: false })
   artMat.color.setScalar(artBrightness)
   artMaterials.add(artMat)
@@ -135,7 +160,7 @@ export async function createArtwork(config: ArtworkConfig): Promise<THREE.Group>
   art.position.z = 0.016
   art.userData = { artwork: true, config }
 
-  group.add(frame, mat, art)
+  group.add(frame, mat, matEdge, art)
   addGlow(group, w + 2 * (MAT + FRAME) + 0.18, h + 2 * (MAT + FRAME) + 0.18)
   placeWallArtwork(group, config)
   return group
