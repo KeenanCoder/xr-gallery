@@ -105,8 +105,8 @@ export const FRAME_BORDER = FRAME + MAT
 /** Width of the cut edge of the mat around the image, in metres. */
 const MAT_EDGE = 0.012
 
-/** A flat border `edge` wide around a w x h opening, so nothing is drawn behind the image. */
-function ringGeometry(w: number, h: number, edge: number): THREE.ShapeGeometry {
+/** A border `edge` wide around a w x h opening. */
+export function ringShape(w: number, h: number, edge: number): THREE.Shape {
   const rect = (path: THREE.Path, x: number, y: number) =>
     path.moveTo(-x, -y).lineTo(x, -y).lineTo(x, y).lineTo(-x, y).closePath()
   const shape = new THREE.Shape()
@@ -114,7 +114,7 @@ function ringGeometry(w: number, h: number, edge: number): THREE.ShapeGeometry {
   const hole = new THREE.Path()
   rect(hole, w / 2, h / 2)
   shape.holes.push(hole)
-  return new THREE.ShapeGeometry(shape)
+  return shape
 }
 
 export async function createArtwork(config: ArtworkConfig): Promise<THREE.Group> {
@@ -147,7 +147,8 @@ export async function createArtwork(config: ArtworkConfig): Promise<THREE.Group>
   // The mat's cut edge: a thin darker line around the image, so the mat reads as card with an
   // opening in it, not a white border.
   const matEdge = new THREE.Mesh(
-    ringGeometry(w, h, MAT_EDGE),
+    // A flat ring, so nothing is drawn behind the image.
+    new THREE.ShapeGeometry(ringShape(w, h, MAT_EDGE)),
     new THREE.MeshStandardMaterial({ color: 0x7d7566, roughness: 0.95 }),
   )
   matEdge.position.z = 0.014
