@@ -2,6 +2,13 @@ import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 
 /**
+ * Where a build may be served from: a local check, the live site, its preview. Anything else fails the
+ * build. Git Bash on Windows rewrites a typed `--base=/xr-gallery/` to `/Program Files/Git/xr-gallery/`,
+ * and that build took the live site down on 23 Dec 2026. `npm run build:live` is not affected.
+ */
+const BASES = ['/', '/xr-gallery/', '/xr-gallery/next/']
+
+/**
  * index.html is filled in at build time from the data, so it can never go stale:
  *   %WORK_COUNT%   the number of works in src/data/first-light.json (it said "58 works" by hand once)
  *   %HERO_IMAGE%   the cover work's wall image, the first thing a visitor sees (`hero` in the data)
@@ -29,6 +36,11 @@ export default defineConfig({
   plugins: [
     {
       name: 'gallery-html',
+      configResolved({ command, base }) {
+        if (command === 'build' && !BASES.includes(base)) {
+          throw new Error(`base is "${base}", expected one of ${BASES.join(', ')}. To publish, use: npm run build:live`)
+        }
+      },
       // Before Vite reads the page's URLs and inline styles, so they see the real paths.
       transformIndexHtml: {
         order: 'pre',

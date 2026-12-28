@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "build:live": "tsc && vite build --base=/xr-gallery/",
     "preview": "vite preview",
     "artwork": "node scripts/prepare-artwork.mjs",
     "walk": "node scripts/walk.mjs",

@@ -11,6 +11,13 @@ The gallery is the EchoBloom exhibition hall for **First Light** (launches 1 Dec
 assignments; images live in `public/art/first-light/` named by work number (`018.jpg`). Wall layout
 is computed per room in `src/gallery/hall.ts`. Links: `#room-3` opens a room, `#work-18` a work.
 
+## Publishing
+
+1. `npm run build:live` builds `dist/` for https://ipmdgit.github.io/xr-gallery/. Use it rather than typing
+   `vite build --base=...`: Git Bash on Windows rewrites that path, and the published page then loads nothing.
+2. Commit the contents of `dist/` to `gh-pages`, keeping `.nojekyll` and `next/` (the preview).
+3. Once it is merged, run `npm run pass`. It checks the live site.
+
 ## Mood vocabulary
 
 The gallery speaks the same four moods as Robot M. We say it **senses the mood** — never
