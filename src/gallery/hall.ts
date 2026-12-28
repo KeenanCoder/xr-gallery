@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import data from '../data/first-light.json'
-import { GALLERY, type ArtworkConfig } from './artwork.ts'
+import { FRAME_BORDER, GALLERY, type ArtworkConfig } from './artwork.ts'
 import { preparedThumbUrl } from './textureCache.ts'
 
 /**
@@ -281,7 +281,9 @@ function getWashTexture(): THREE.CanvasTexture {
     return t * t * (3 - 2 * t)
   }
   for (let y = 0; y < size; y++) {
-    const ay = ease((y + 0.5) / size)
+    // Strongest above the work and fading down the wall, like a lamp mounted over the frame.
+    const down = (y + 0.5) / size
+    const ay = ease(down) * (1 - 0.6 * down)
     for (let x = 0; x < size; x++) {
       const i = (y * size + x) * 4
       img.data[i] = img.data[i + 1] = img.data[i + 2] = 255
@@ -294,9 +296,79 @@ function getWashTexture(): THREE.CanvasTexture {
   return washTexture
 }
 
+/** How far the shadow fades out past the frame, and how far it falls below it, in metres. */
+const SHADOW_SOFT = 0.34
+const SHADOW_DROP = 0.11
+
+let shadowTexture: THREE.CanvasTexture | null = null
+
+/** A soft round spot. createShadow stretches its middle, so the soft edge is even on every frame. */
+function getShadowTexture(): THREE.CanvasTexture {
+  if (shadowTexture) return shadowTexture
+  const size = 64
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d')!
+  const img = ctx.createImageData(size, size)
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const r = Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) / (size / 2 - 1)
+      const t = Math.max(0, 1 - r)
+      img.data[(y * size + x) * 4 + 3] = Math.round(255 * t * t * (3 - 2 * t))
+    }
+  }
+  ctx.putImageData(img, 0, 0)
+  shadowTexture = new THREE.CanvasTexture(canvas)
+  shadowTexture.userData.shared = true
+  return shadowTexture
+}
+
+/**
+ * The soft shadow a frame drops on the wall, so the work hangs in front of it. A painted plane, not
+ * a cast shadow. It belongs to the wash, not to the work's group, so it never takes a tap.
+ */
+function createShadow(config: ArtworkConfig): THREE.Mesh {
+  // The frame's outer edge sits where the shadow is about half way through its fade.
+  const reach = FRAME_BORDER + SHADOW_SOFT / 2
+  const w = (config.width ?? 1.2) + 2 * reach
+  const h = (config.height ?? 1.5) + 2 * reach
+  // Nine patches: corners and edges keep the width of the fade, the middle stretches.
+  const geometry = new THREE.PlaneGeometry(w, h, 3, 3)
+  const pos = geometry.attributes.position
+  const uv = geometry.attributes.uv
+  const at = (i: number, half: number) => [-half, -half + SHADOW_SOFT, half - SHADOW_SOFT, half][i]
+  const tex = [0, 0.5, 0.5, 1]
+  for (let i = 0; i < pos.count; i++) {
+    const col = i % 4
+    const row = 3 - Math.floor(i / 4) // rows run from the top down
+    pos.setXY(i, at(col, w / 2), at(row, h / 2))
+    uv.setXY(i, tex[col], tex[row])
+  }
+  // The middle patch is always behind the frame: leave it out, so a phone never shades it.
+  const index = Array.from(geometry.index!.array)
+  index.splice(4 * 6, 6)
+  geometry.setIndex(index)
+  const mesh = new THREE.Mesh(
+    geometry,
+    new THREE.MeshBasicMaterial({
+      map: getShadowTexture(),
+      color: 0x000000,
+      transparent: true,
+      opacity: 0.8,
+      fog: false,
+      depthWrite: false,
+    }),
+  )
+  mesh.name = 'frame-shadow'
+  // On top of the wash, and before the dust and anything else see-through.
+  mesh.renderOrder = -1
+  return mesh
+}
+
 /**
  * A soft pool of picture light on the wall behind each work. Real spotlights per work would
- * cost a light each; an additive gradient reads the same and costs one draw. It is a rectangle
+ * cost a light each; a blended gradient reads the same and costs one draw. It is a rectangle
  * sized from the work, so a tall work gets a tall pool and a wide one a wide pool.
  */
 export function createWash(config: ArtworkConfig): THREE.Mesh {
@@ -308,14 +380,24 @@ export function createWash(config: ArtworkConfig): THREE.Mesh {
       map: getWashTexture(),
       color: 0xfff0d8,
       transparent: true,
-      opacity: 0.16,
-      blending: THREE.AdditiveBlending,
+      opacity: 0.48,
+      // Screen blending: adds light in proportion to how dark the wall is, so a pale wall (Ivory)
+      // never burns out to flat white the way plain adding does.
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.OneMinusDstColorFactor,
+      blendDst: THREE.OneFactor,
+      premultipliedAlpha: true,
       depthWrite: false,
     }),
   )
   mesh.name = 'wash'
+  mesh.renderOrder = -2
   const { W, D } = GALLERY
-  const y = (config.y ?? 1.85) + 0.15
+  const lift = 0.15
+  const y = (config.y ?? 1.85) + lift
+  const shadow = createShadow(config)
+  shadow.position.set(0, -lift - SHADOW_DROP, 0.012)
+  mesh.add(shadow)
   switch (config.wall ?? 'back') {
     case 'left':
       mesh.position.set(-W / 2 + 0.015, y, config.z ?? 0)
