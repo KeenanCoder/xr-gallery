@@ -235,6 +235,14 @@ function measureSignLines(ctx: CanvasRenderingContext2D, room: Room): number[] {
 
 const WHITE = new THREE.Color(0xffffff)
 const tmpAccent = new THREE.Color()
+/** The panel is 55% of the wall. On a pale wall (Ivory) that is still pale and the letters vanish, so there it is charcoal. */
+const PANEL_SHADE = 0.55
+const PANEL_SHADE_PALE = 0.028
+const PALE_WALL_LUMINANCE = 0.3
+
+function luminance(c: THREE.Color): number {
+  return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
+}
 
 /**
  * Follow the mood: lettering in a pale tint of the accent, hairlines in the accent itself, and the
@@ -243,12 +251,15 @@ const tmpAccent = new THREE.Color()
  */
 export function tintRoomSign(sign: THREE.Mesh, accent: string, wall: THREE.Color): void {
   tmpAccent.set(accent)
-  ;(sign.material as THREE.MeshBasicMaterial).color.copy(tmpAccent).lerp(WHITE, 0.45)
+  const pale = luminance(wall) > PALE_WALL_LUMINANCE
+  const shade = pale ? PANEL_SHADE_PALE : PANEL_SHADE
+  const lettering = (sign.material as THREE.MeshBasicMaterial).color.copy(tmpAccent).lerp(WHITE, 0.45)
   sign.traverse((o) => {
     const mat = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | THREE.MeshStandardMaterial | undefined
     if (!mat) return
-    if (o.userData.signAccent) mat.color.copy(tmpAccent)
-    if (o.userData.signPanel) mat.color.copy(wall).lerp(tmpAccent, 0.06).multiplyScalar(0.55)
+    // On the charcoal panel a dark accent would vanish, so the hairlines match the lettering there.
+    if (o.userData.signAccent) mat.color.copy(pale ? lettering : tmpAccent)
+    if (o.userData.signPanel) mat.color.copy(wall).lerp(tmpAccent, 0.06).multiplyScalar(shade)
   })
 }
 

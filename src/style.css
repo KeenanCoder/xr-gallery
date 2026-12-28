@@ -105,10 +105,15 @@ canvas {
 
 #hint {
   position: fixed;
-  bottom: 44px;
+  /* 8px lower than the text: the pill's padding. */
+  bottom: 36px;
   left: 50%;
   transform: translateX(-50%);
-  color: rgba(255, 255, 255, 0.5);
+  color: rgba(255, 255, 255, 0.85);
+  /* On a dark pill like the toolbar's buttons: bare white text vanished on Ivory's pale floor. */
+  padding: 8px 16px;
+  background: rgba(20, 20, 28, 0.72);
+  border-radius: 16px;
   font: 500 13px/1 system-ui, 'Segoe UI', Roboto, sans-serif;
   letter-spacing: 1px;
   pointer-events: none;
@@ -609,7 +614,10 @@ button.vr {
      The footer is centred under the hint; only when the button is there does it move
      left and wrap in the space beside it. */
   #hint {
-    bottom: 76px;
+    bottom: 68px;
+    box-sizing: border-box;
+    /* Without it, left: 50% halves the room for the text and the phone wording wraps up into #mood-line. */
+    width: max-content;
     max-width: calc(100vw - 32px);
     font-size: 12px;
     line-height: 1.4;
@@ -734,9 +742,63 @@ button.vr {
     }
 
     &.current::after {
-      background: var(--accent, #f5b942);
+      background: var(--room-accent, #f5b942);
       transform: scale(1.35);
     }
+  }
+
+  /* The card that names a room when you point at its dot (roomTip.ts). */
+  .room-tip {
+    position: absolute;
+    top: calc(100% + 10px);
+    left: 50%;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: calc(100vw - 16px);
+    padding: 11px 18px 12px;
+    text-align: center;
+    background: rgba(20, 20, 28, 0.94);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-top: 2px solid var(--room-accent, #f5b942);
+    border-radius: 4px 4px 12px 12px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+    opacity: 0;
+    visibility: hidden;
+    transform: translate(-50%, -4px);
+    transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s;
+    pointer-events: none;
+    user-select: none;
+
+    &.showing {
+      opacity: 1;
+      visibility: visible;
+      transform: translate(-50%, 0);
+    }
+  }
+
+  .room-tip-kicker,
+  .room-tip-count {
+    font: 600 10px/1 system-ui, 'Segoe UI', Roboto, sans-serif;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .room-tip-kicker {
+    color: var(--room-accent, #f5b942);
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  .room-tip-name {
+    margin: 6px 0 8px;
+    font: italic 400 19px/1.15 Georgia, serif;
+    color: #fff;
+  }
+
+  .room-tip-count {
+    color: rgba(255, 255, 255, 0.62);
   }
 }
 
@@ -1076,6 +1138,10 @@ body.photo-mode .ui {
 @media (prefers-reduced-motion: reduce) {
   #list-panel {
     animation: none;
+  }
+
+  #room-bar .room-tip {
+    transition: none;
   }
 }
 

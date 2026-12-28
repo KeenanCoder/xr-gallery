@@ -25,6 +25,7 @@ import {
   roomIndexOfWork,
 } from './gallery/hall.ts'
 import { createPlaque } from './gallery/plaque.ts'
+import { createRoomTip, showOnDark } from './gallery/roomTip.ts'
 import { createInfoCard } from './gallery/infocard.ts'
 import { loadTheme, createSettingsUI } from './gallery/settings.ts'
 import { updateGlows } from './gallery/glow.ts'
@@ -339,6 +340,8 @@ function pushAccent(themeAccent: string) {
   infoCard.setAccent(accent)
   journey.setAccent(accent)
   plaque.setAccent(accent)
+  // For the room bar, which is built after the first call here.
+  document.documentElement.style.setProperty('--room-accent', showOnDark(accent))
   if (roomSign) tintRoomSign(roomSign, accent, wallMat.color)
   // The picture rail along the top of the walls carries the mood as a fine line of colour, like
   // the title panel's hairlines. Only its glow changes; the rail itself is unchanged.
@@ -1346,11 +1349,11 @@ const roomName = document.createElement('div')
 roomName.className = 'room-name'
 const roomDots = document.createElement('div')
 roomDots.className = 'room-dots'
+const roomTip = createRoomTip(roomBar)
 const dotButtons = ROOMS.map((r, i) => {
   const d = document.createElement('button')
   d.className = 'room-dot'
-  d.setAttribute('aria-label', roomLabel(r))
-  d.title = `${roomLabel(r)} — ${r.works.length} work${r.works.length === 1 ? '' : 's'}`
+  roomTip.attach(d, r, roomLabel(r))
   d.addEventListener('click', () => {
     if (tour.active) endTour()
     void goToRoom(i)
